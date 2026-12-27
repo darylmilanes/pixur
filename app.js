@@ -17,7 +17,7 @@ function ask(title, message, action) {
   $('#ok').onclick = () => { dialog.close(); action?.() }
   dialog.showModal()
 }
-$('#info').onclick = () => ask('pixur · v1.4','Choose 2–20 photos. Explore six creative templates in Layout. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then save your collage before leaving. Photos stay on this device. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
+$('#info').onclick = () => ask('pixur · v1.5','Choose 2–20 photos. Explore six creative templates in Layout. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Filters, tap a photo to adjust its colors or apply its settings to all photos. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then save your collage before leaving. Photos stay on this device. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
 $('#cancel').onclick = () => dialog.close()
 dialog.onclick = e => { if (e.target === dialog) dialog.close() }
 $('#reset').onclick = () => ask('Start over?', 'This clears the current collage. Your original photos stay untouched.', () => {
@@ -25,6 +25,8 @@ $('#reset').onclick = () => ask('Start over?', 'This clears the current collage.
   layers=newLayers()
   bounds.clear()
   overlay.width=1
+  discardUndo()
+  buffer.width=1
   backdrop = null
   photos = []
   $('#kinds').children[0].click()
@@ -207,10 +209,77 @@ function moveText(e) {
   target.y=clamp(p.y+offsetY,dy,canvas.height-dy)/canvas.height
   renderText()
 }
-options('#tabs',['Layout','Background','Frame','Text'],'Layout',tab=>{
+let filtering=false, adjustment='Strength', previousGrades=null
+function markChoice(id,choice) {
+  for (const button of $(id).children) {
+    const on=button.textContent===choice
+    button.classList.toggle('active',on)
+    button.setAttribute('aria-pressed',on)
+  }
+}
+function filterControls() {
+  if (!filtering || selected<0) return
+  const state=grade(photos[selected])
+  markChoice('#presets',state.preset)
+  const range=$('#amount')
+  range.min=adjustment==='Strength'?0:-100
+  range.value=state[adjustment]
+  range.setAttribute('aria-label',adjustment)
+  $('#amountValue').textContent=range.value
+  $('#undoGrade').hidden=!previousGrades
+  $('#hint').textContent='Photo '+(selected+1)+' of '+photos.length+' · Tap a photo to edit it'
+}
+function discardUndo() {
+  previousGrades=null
+  $('#undoGrade').hidden=true
+}
+options('#presets',Object.keys(looks),'Original',preset=>{
+  if (!filtering || selected<0) return
+  discardUndo()
+  const state=grade(photos[selected])
+  state.preset=preset
+  state.Strength=100
+  $('#adjustments').children[0].click()
+  paint(selected)
+})
+options('#adjustments',adjustments,'Strength',name=>{
+  adjustment=name
+  filterControls()
+})
+$('#amount').oninput=e=>{
+  if (selected<0) return
+  discardUndo()
+  grade(photos[selected])[adjustment]=Number(e.target.value)
+  $('#amountValue').textContent=e.target.value
+  refresh()
+}
+$('#amount').onchange=()=>{
+  stopGesture()
+  if (selected>=0) paint(selected)
+}
+$('#resetGrade').onclick=()=>{
+  discardUndo()
+  grades.delete(photos[selected])
+  paint(selected)
+  filterControls()
+}
+$('#copyGrade').onclick=()=>{
+  if (!previousGrades) previousGrades=new Map(photos.map(p=>[p,{...grade(p)}]))
+  const state=grade(photos[selected])
+  for(const p of photos) grades.set(p,{...state})
+  draw()
+}
+$('#undoGrade').onclick=()=>{
+  if (!previousGrades) return
+  for(const [photo,state] of previousGrades) grades.set(photo,state)
+  discardUndo()
+  draw()
+}
+options('#tabs',['Layout','Background','Frame','Text','Filters'],'Layout',tab=>{
+  filtering=tab==='Filters'
   editingText=tab==='Text'
-  if (photos.length) { stopGesture(); select(-1) }
-  for (const name of ['Layout','Background','Frame','Text']) {
+  if (photos.length) { stopGesture(); select(filtering ? Math.max(0,selected) : -1) }
+  for (const name of ['Layout','Background','Frame','Text','Filters']) {
     $('#'+name.toLowerCase()+'Panel').hidden = tab!==name
   }
 })
@@ -352,7 +421,7 @@ function strips(images, rows, vertical, weighted, start=0) {
 }
 function arrange() {
   if (photos.length) stopGesture()
-  selected = -1
+  selected = photos.length && filtering ? Math.max(0,selected) : -1
   if (!photos.length) return
   const n = photos.length
   canvas.width = Math.round(2400*Math.min(1,ratio))
@@ -410,7 +479,7 @@ function source(i,z=edit(photos[i]).z) {
   const h = Math.min(1,b.height/scale/p.height)
   return {w,h,x:clamp(state.x-w/2,0,1-w),y:clamp(state.y-h/2,0,1-h)}
 }
-function paint(i,full=false) {
+function paint(i,full=false,preview=false) {
   const p=photos[i], b=box(i), s=source(i)
   const {left:x,top:y,width:w,height:h}=b
   const short=Math.min(w,h)
@@ -430,7 +499,7 @@ function paint(i,full=false) {
   if (radius) ctx.roundRect(x,y,w,h,radius)
   else ctx.rect(x,y,w,h)
   ctx.clip()
-  ctx.drawImage(p,s.x*p.width,s.y*p.height,s.w*p.width,s.h*p.height,x,y,w,h)
+  drawPhoto(ctx,p,s,b,preview)
   if (border) {
     ctx.lineWidth=2*border
     ctx.strokeStyle=ink
@@ -446,7 +515,8 @@ function paint(i,full=false) {
   ctx.restore()
 }
 function controls() {
-  $('#crop').hidden = selected<0
+  $('#crop').hidden = filtering || selected<0
+  if (filtering) return filterControls()
   $('#hint').textContent = editingText ? 'Drag text to position it · Clear removes the selected text' : selected<0 ? 'Drag to position · Pinch to zoom · Tap to select'
     : 'Tap another photo to swap · Done to finish'
   if (selected>=0) $('#zoom').value = edit(photos[selected]).z
@@ -470,7 +540,7 @@ function refresh() {
   if (!pending) pending = requestAnimationFrame(()=>{
     pending = 0
     if (selected>=0) {
-      paint(selected)
+      paint(selected,false,filtering)
       $('#zoom').value = edit(photos[selected]).z
     }
   })
@@ -506,6 +576,7 @@ canvas.onpointerdown = e => {
     return p.x>=b.left && p.x<b.left+b.width && p.y>=b.top && p.y<b.top+b.height
   })
   if (i<0) return
+  if (filtering) return select(i)
   canvas.setPointerCapture(e.pointerId)
   touches.set(e.pointerId,point)
   begin(i,touches.size===1)
@@ -569,6 +640,7 @@ $('#center').onclick = () => {
 $('#done').onclick = () => { stopGesture(); select(-1) }
 $('#save').onclick = () => {
   stopGesture()
+  const restore=filtering ? selected : -1
   selected=-1
   draw()
   const jpg = format==='JPEG'
@@ -584,6 +656,7 @@ $('#save').onclick = () => {
     setTimeout(()=>URL.revokeObjectURL(link.href),60000)
   },jpg?'image/jpeg':'image/png',.94)
   // toBlob snapshots synchronously. Keep the interactive photo surface clean.
-  if (bounds.size) draw()
+  selected=restore
+  if (bounds.size || restore>=0) draw()
 }
 if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>toast('Offline mode unavailable'))

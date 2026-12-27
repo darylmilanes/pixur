@@ -4,7 +4,7 @@
 <meta name="theme-color" content="#faf9f7"><title>pixur · Collage maker</title>
 <link rel="icon" href="favicon.ico"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css">
-<script defer src="templates.js"></script><script defer src="app.js"></script></head>
+<script defer src="templates.js"></script><script defer src="filters.js"></script><script defer src="app.js"></script></head>
 <body>
 <header><strong><img src="icon-192.png" alt="">pixur</strong><button id="info" aria-label="About Pixur">?</button></header>
 <main>
@@ -45,6 +45,12 @@
 <div class="row" id="fonts"></div>
 <label>Size <input type="range" id="size" min="2" max="14" step=".25"></label>
 <div class="swatches" id="textColors" aria-label="Text colors"></div>
+</div>
+<div class="settings" id="filtersPanel" hidden>
+<div class="row" id="presets"></div>
+<div class="row" id="adjustments"></div>
+<label id="amountRow"><span id="amountValue"></span><input type="range" id="amount" min="0" max="100" value="100" aria-label="Strength"></label>
+<div class="row"><button id="resetGrade">Reset photo</button><button id="copyGrade">Apply to all</button><button id="undoGrade" hidden>Undo all</button></div>
 </div>
 <button class="primary" id="save">↓ Save collage</button>
 </div></section>

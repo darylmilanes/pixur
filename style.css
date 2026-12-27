@@ -64,3 +64,14 @@ canvas{touch-action:none;user-select:none;-webkit-touch-callout:none}
 #layouts button:nth-child(-n+4){grid-column:span 3}
 #layoutPanel button{padding:8px 0;font-size:12px}
 #editor:has(#layoutPanel:not([hidden])) #tools:has(#crop[hidden]){height:40px}
+#tabs{gap:2px}
+#tabs button{font-size:12px}
+#filtersPanel{gap:5px}
+#filtersPanel button{font-size:12px;padding:9px 0}
+#presets{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+#adjustments{gap:2px}
+#adjustments button{font-size:clamp(10px,3vw,12px);background:transparent}
+#adjustments .active{background:#e6ddff;box-shadow:none}
+#filtersPanel #amountRow{grid-template-columns:42px 1fr}
+#amountValue{font-size:13px;font-variant-numeric:tabular-nums}
+#editor:has(#filtersPanel:not([hidden])) #tools{height:40px}
