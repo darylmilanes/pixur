@@ -88,14 +88,13 @@ function snapshot() {
     if (src.file) added.push({key:src.key,blob:src.file.slice(0,src.file.size,src.file.type),src})
     return {key:src.key,limit:src.limit,crop:{...edit(photo)},grade:{...grade(photo)}}
   })
-  const record={...project,updated:Date.now(),thumbnail:thumbnail(),items,
-    frames,layout,ratio,slides,background,direction,solid,blend,ink,format,edge,
-    layers:JSON.parse(JSON.stringify(layers)),quality:quality.value,
-    gap:$('#gap').value,border:$('#border').value,corners:$('#corners').value}
+  const record=structuredClone({...project,...sceneState(),updated:Date.now(),thumbnail:thumbnail(),items,fontData})
   return {record,added}
 }
-function queueSave(delay=550) {
+function queueSave(delay=550,merge=false) {
+  if(restoring) return
   if(!project || !photos.length) return
+  remember(merge)
   dirty=true
   statusMessage('Saving…')
   clearTimeout(saveTimer)
@@ -132,9 +131,16 @@ function applySettings(record) {
   slides=record?.slides??1
   updateSlides()
   layout=record?.layout??'Smart'
+  resetArrange()
+  transforms=record?.transforms??[]
+  order=record?.order??[]
+  customFrames=!!record?.customFrames
+  stickers=record?.stickers??[]
+  decal=stickers.length-1
+  stars()
   ratio=record?.ratio??.8
   markChoice('#layouts',layout)
-  markChoice('#ratios',({'1':'1:1','0.8':'4:5','0.5625':'9:16','1.5':'3:2'})[ratio]??'16:9')
+  markChoice('#ratios',['1:1','4:5','9:16','3:2','16:9'].find(v=>{const [a,b]=v.split(':');return a/b===ratio}))
   for(const key of ['gap','border','corners']) $('#'+key).value=record?.[key]??(key==='gap'?8:0)
   solid=record?.solid??palette.White
   blend=Object.values(gradients).find(pair=>pair.join()===record?.blend?.join())??gradients.Sunset
@@ -167,12 +173,14 @@ async function resumeProject(id) {
       grades.set(photo,item.grade)
       batch.push(photo)
     }
+    await installFont(record.fontData||'')
     applySettings(record)
     frames=record.frames
     photos=batch
     resizeScene()
     draw()
     project={id,name:record.name,revision:record.revision}
+    clearHistory();remember()
     $('#count').textContent=project.name
     $('#add').disabled=photos.length===20
     $('#welcome').hidden=true
@@ -228,7 +236,9 @@ async function gallery() {
       editName.onclick=()=>rename(record)
       remove.className='delete'
       remove.onclick=()=>ask('Delete project?','“'+record.name+'” and its saved photos will be removed from Pixur. Your camera roll is unchanged.',()=>manage(record,true),'Delete')
-      row.append(open,editName,remove)
+      const copy=element('button','Copy')
+      copy.onclick=()=>duplicate(record)
+      row.append(open,editName,copy,remove)
       cards.append(row)
     }
     $('#gallery').hidden=!records.length
@@ -238,6 +248,8 @@ function home() {
   clearTimeout(saveTimer)
   dirty=false
   project=null
+  clearHistory()
+  installFont('')
   stopGesture()
   discardUndo()
   bounds.clear()
@@ -269,7 +281,7 @@ $('#sync').onclick=()=>{
 $('#editor').addEventListener('click',e=>{
   if(e.target.closest('#layouts,#ratios,#backgroundPanel,#inks,#fonts,#textColors,#clearText,#presets,#resetGrade,#copyGrade,#undoGrade,#center')) queueSave()
 })
-$('#editor').addEventListener('input',()=>queueSave())
+$('#editor').addEventListener('input',()=>queueSave(550,true))
 for(const event of ['pointerup','pointercancel']) canvas.addEventListener(event,()=>queueSave())
 for(const event of ['input','click']) exportPanel.addEventListener(event,e=>{
   if(e.target.closest('#formats,#sizes,#quality')) queueSave()
@@ -278,3 +290,21 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden) flush() }
 window.addEventListener('pagehide',flush)
 window.addEventListener('pageshow',event=>{if(event.persisted && !project) gallery()})
 gallery()
+async function copyFiles(record) {
+  const added=[]
+  for(const item of record.items) {
+    const blob=await readStore('photos',[record.id,item.key])
+    if(!blob) throw Error('Missing project image')
+    added.push({key:item.key,blob})
+  }
+  return added
+}
+async function duplicate(record) {
+  $('main').inert=true
+  try {
+    const added=await copyFiles(record)
+    await persist({...record,name:record.name.slice(0,40)+' · Copy',revision:0,id:crypto.randomUUID(),updated:Date.now()},added)
+    await gallery()
+  } catch {toast('Could not copy project. Check available storage.')}
+  finally { $('main').inert=false }
+}

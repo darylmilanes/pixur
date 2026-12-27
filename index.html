@@ -4,9 +4,9 @@
 <meta name="theme-color" content="#faf9f7"><title>pixur · Collage maker</title>
 <link rel="icon" href="favicon.ico"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css">
-<script defer src="templates.js"></script><script defer src="filters.js"></script><script defer src="archive.js"></script><script defer src="app.js"></script><script defer src="projects.js"></script></head>
+<script defer src="templates.js"></script><script defer src="filters.js"></script><script defer src="archive.js"></script><script defer src="app.js"></script><script defer src="studio.js"></script><script defer src="projects.js"></script></head>
 <body>
-<header><strong><img src="icon-192.png" alt="">pixur</strong><button id="info" aria-label="About Pixur">?</button></header>
+<header><strong><img src="icon-192.png" alt="">pixur</strong><div class="row"><button id="undo" aria-label="Undo" disabled>↶</button><button id="redo" aria-label="Redo" disabled>↷</button><button id="info" aria-label="About Pixur">?</button></div></header>
 <main>
 <section id="welcome">
 <img class="scene" src="travel.svg" alt="A sunset, an island and a mountain lake arranged in a collage">
@@ -27,9 +27,23 @@
 <div id="tools"><p id="hint">Drag to position · Pinch to zoom · Tap to select</p><div id="crop" hidden><label>Zoom <input id="zoom" type="range" min="1" max="5" step=".01" value="1"></label><button id="center">Reset</button><button id="done">Done</button></div></div>
 <div class="panel">
 <div class="row" id="tabs"></div>
+<div class="settings" id="arrangePanel" hidden>
+<div class="row"><button id="layerPrev">‹</button><b id="layerNo">Photo</b><button id="layerNext">›</button><button id="lower">Back</button><button id="raise">Front</button></div>
+<label>Width <input id="frameW" type="range" min="3" max="100" step=".1"></label>
+<label>Height <input id="frameH" type="range" min="5" max="100" step=".1"></label>
+<label>Rotate <input id="turn" type="range" min="-180" max="180"></label>
+<div class="row"><button id="flipX">Flip ↔</button><button id="flipY">Flip ↕</button><button id="quarter">Rotate 90°</button></div>
+</div>
+<div class="settings" id="stickersPanel" hidden>
+<div id="symbols" class="row"></div>
+<label>Size <input id="symbolSize" type="range" min="3" max="45"></label>
+<div class="row"><button id="lastSymbol">Previous</button><button id="topSymbol">To front</button><button id="removeSymbol">Remove</button></div>
+<div id="symbolColor" class="swatches"></div>
+</div>
 <div class="settings" id="layoutPanel">
 <div class="row" id="layouts"></div>
 <div class="row" id="ratios"></div>
+<div class="row"><button id="favorite">☆ Favorite</button><button id="customRatio">Custom ratio</button></div>
 <div class="row" id="pageTools">
 <button id="fewer" aria-label="Remove slide">−</button><b id="pages">Single</b><button id="more" aria-label="Add slide">＋</button>
 <button id="preview">Preview</button>
@@ -53,6 +67,7 @@
 <div class="row" id="fonts"></div>
 <label>Size <input type="range" id="size" min="2" max="14" step=".25"></label>
 <div class="swatches" id="textColors" aria-label="Text colors"></div>
+<div class="row"><button id="fontPick">Load font</button><button id="textEffect">Shadow</button></div>
 </div>
 <div class="settings" id="filtersPanel" hidden>
 <div class="row" id="presets"></div>
@@ -77,4 +92,6 @@
 </dialog>
 <output hidden></output>
 <dialog id="viewer"><div id="strip"></div><div class="row"><button id="prev">‹</button><b id="pageIndex"></b><button id="next">›</button><button id="closeView">Done</button></div></dialog>
+<dialog id="ratioDialog"><h2>Slide proportions</h2><div class="row"><input type="number" inputmode="decimal" id="rw" aria-label="Width" value="4">×<input type="number" inputmode="decimal" id="rh" aria-label="Height" value="5"></div><small>Width and height, from 1:3 to 3:1</small><div class="row"><button id="cancelRatio">Cancel</button><button class="primary" id="setRatio">Apply</button></div></dialog>
+<input type="file" id="fontFile" accept=".woff,.woff2,.ttf,.otf" hidden>
 </body></html>

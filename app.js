@@ -18,7 +18,7 @@ function ask(title, message, action, confirmLabel='Confirm') {
   $('#ok').onclick = () => { dialog.close(); action?.() }
   dialog.showModal()
 }
-$('#info').onclick = () => ask('pixur · v1.8','Choose 2–20 photos. Explore six creative templates in Layout. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Filters, tap a photo to adjust its colors or apply its settings to all photos. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then export your collage to download or share it. Projects save automatically in this browser. Tap the project name to save now. Clearing site data removes projects. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
+$('#info').onclick = () => ask('pixur · v1.9','Choose 2–20 photos. Explore six creative templates in Layout. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Filters, tap a photo to adjust its colors or apply its settings to all photos. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then export your collage to download or share it. Projects save automatically in this browser. Tap the project name to save now. Clearing site data removes projects. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
 $('#cancel').onclick = () => dialog.close()
 dialog.onclick = e => { if (e.target === dialog) dialog.close() }
 function options(id, values, initial, change) {
@@ -38,6 +38,7 @@ function options(id, values, initial, change) {
   }
   row.querySelector('.active').click()
 }
+let customFrames=false,order=[],transforms=[],stickers=[],arranging=false,decorating=false
 let slides=1, currentSlide=0, zipJob=0
 function updateSlides() {
   $('#pages').textContent=slides===1?'1 slide':slides+' slides'
@@ -94,7 +95,7 @@ function renderTile(output,width,height,index) {
     ctx.restore()
   } finally {canvas=previous;ctx=context;selected=selection}
 }
-function drawOrder(){ return frames.map((_,i)=>i) }
+function drawOrder(){ return order.length===frames.length ? order : frames.map((_,i)=>i) }
 const viewer=$('#viewer'), strip=$('#strip')
 function pageLabel(){
   $('#pageIndex').textContent=(Math.round(strip.scrollLeft/Math.max(1,strip.clientWidth))+1)+' / '+slides
@@ -215,7 +216,7 @@ function newLayers() {
 let layers=newLayers(), active=layers.Destination, editingText=false, textDrag=null
 const bounds=new Map()
 function renderText() {
-  if (slides===1 && !Object.values(layers).some(item=>item.value.trim())) {
+  if (slides===1 && !stickers.length && !guides.length && !Object.values(layers).some(item=>item.value.trim())) {
     bounds.clear()
     overlay.hidden=true
     overlay.width=1
@@ -231,6 +232,7 @@ function renderText() {
   bounds.clear()
   drawLettering(pen,w,h,bounds)
   slideGuides()
+  showGuides()
 }
 function drawLettering(pen,w,h,hitBoxes) {
   const unit=Math.min(w,h)/100
@@ -266,12 +268,25 @@ function drawLettering(pen,w,h,hitBoxes) {
     pen.shadowColor='rgba(0,0,0,.65)'
     pen.shadowBlur=size*.14
     pen.shadowOffsetY=size*.045
-    lines.forEach((line,i)=>pen.fillText(line,x,y+(i-(lines.length-1)/2)*step))
+    if(item.effect==='Plain'||item.effect==='Outline') pen.shadowColor='transparent'
+    if(item.effect==='Glow') {pen.shadowColor=item.color;pen.shadowBlur=size*.38}
+    lines.forEach((line,i)=>{
+      const baseline=y+(i-(lines.length-1)/2)*step
+      if(item.effect==='Outline') {
+        pen.lineWidth=size*.09
+        pen.strokeStyle='#1e1d2a'
+        pen.strokeText(line,x,baseline)
+      }
+      pen.fillText(line,x,baseline)
+    })
   }
+  pen.shadowColor="transparent"
+  stickerDraw(pen,w,h,!!hitBoxes)
 }
 function chooseLayer(name) {
   textDrag=null
   active=layers[name]
+  $('#textEffect').textContent=active.effect||'Shadow'
   $('#words').value=active.value
   $('#words').placeholder=active.placeholder
   $('#words').setAttribute('aria-label',name)
@@ -310,8 +325,11 @@ function moveText(e) {
   if (!bounds.has(target)) return
   const {dx,dy}=bounds.get(target)
   const p=position(e)
+  guides=[]
   target.x=clamp(p.x+offsetX,dx,canvas.width-dx)/canvas.width
   target.y=clamp(p.y+offsetY,dy,canvas.height-dy)/canvas.height
+  target.x=snap(target.x,0)
+  target.y=snap(target.y,1)
   renderText()
 }
 let filtering=false, adjustment='Strength', previousGrades=null
@@ -380,11 +398,13 @@ $('#undoGrade').onclick=()=>{
   discardUndo()
   draw()
 }
-options('#tabs',['Layout','Background','Frame','Text','Filters'],'Layout',tab=>{
+options('#tabs',['Layout','Background','Frame','Text','Filters','Arrange','Stickers'],'Layout',tab=>{
+  arranging=tab==='Arrange'
+  decorating=tab==='Stickers'
   filtering=tab==='Filters'
   editingText=tab==='Text'
-  if (photos.length) { stopGesture(); select(filtering ? Math.max(0,selected) : -1) }
-  for (const name of ['Layout','Background','Frame','Text','Filters']) {
+  if (photos.length) { stopGesture(); select(filtering||arranging ? Math.max(0,selected) : -1);stickerTools();renderText() }
+  for (const name of ['Layout','Background','Frame','Text','Filters','Arrange','Stickers']) {
     $('#'+name.toLowerCase()+'Panel').hidden = tab!==name
   }
 })
@@ -528,8 +548,10 @@ function strips(images, rows, vertical, weighted, start=0) {
 }
 function arrange() {
   if (photos.length) stopGesture()
-  selected = photos.length && filtering ? Math.max(0,selected) : -1
+  selected = photos.length && (filtering||arranging) ? Math.max(0,selected) : -1
   if (!photos.length) return
+  resetArrange()
+  stars()
   const n = photos.length
   resizeScene()
   const aspect=ratio*slides
@@ -581,7 +603,7 @@ function edit(photo) {
 }
 function box(i) {
   const [x,y,w,h] = frames[i]
-  const gap = Math.min(Math.floor(Math.min(w*canvas.width,h*canvas.height)*.55),Math.round(Number($('#gap').value)*Math.min(canvas.width,canvas.height)/500))
+  const gap = Math.min(Math.floor(Math.min(w*canvas.width,h*canvas.height)*.45),Math.round(Number($('#gap').value)*Math.min(canvas.width,canvas.height)/500))
   const left = Math.round(x*(canvas.width-gap))+gap
   const top = Math.round(y*(canvas.height-gap))+gap
   const cell = {
@@ -599,6 +621,7 @@ function source(i,z=edit(photos[i]).z) {
   return {w,h,x:clamp(state.x-w/2,0,1-w),y:clamp(state.y-h/2,0,1-h)}
 }
 function paint(i,full=false,preview=false) {
+  if(customFrames && !full) { draw(); return }
   const p=photos[i], b=box(i), s=source(i)
   const {left:x,top:y,width:w,height:h}=b
   const short=Math.min(w,h)
@@ -612,13 +635,25 @@ function paint(i,full=false,preview=false) {
     ctx.clip()
     fillBackground()
   }
+  const t=transforms[i]
+  if (t?.turn) {
+    const cx=x+w/2,cy=y+h/2
+    ctx.translate(cx,cy)
+    ctx.rotate(t.turn*Math.PI/180)
+    ctx.translate(-cx,-cy)
+  }
   if (b.cell) decorate(ctx,layout,b)
   ctx.save()
   ctx.beginPath()
   if (radius) ctx.roundRect(x,y,w,h,radius)
   else ctx.rect(x,y,w,h)
   ctx.clip()
-  drawPhoto(ctx,p,s,b,preview)
+  if(t?.flipX||t?.flipY) {
+    ctx.translate(x+w/2,y+h/2)
+    ctx.scale(t.flipX?-1:1,t.flipY?-1:1)
+    ctx.translate(-x-w/2,-y-h/2)
+  }
+  drawPhoto(ctx,p,s,b,preview||!!dragging)
   if (border) {
     ctx.lineWidth=2*border
     ctx.strokeStyle=ink
@@ -634,7 +669,9 @@ function paint(i,full=false,preview=false) {
   ctx.restore()
 }
 function controls() {
-  $('#crop').hidden = filtering || selected<0
+  $('#crop').hidden = filtering || arranging || selected<0
+  if(arranging) { studioPanel(); $('#hint').textContent='Drag photos to move · Choose a layout to reset'; return }
+  if(decorating) { $('#hint').textContent='Tap a sticker to add it · Drag to position'; return }
   if (filtering) return filterControls()
   $('#hint').textContent = editingText ? 'Drag text to position it · Clear removes the selected text' : selected<0 ? 'Drag to position · Pinch to zoom · Tap to select'
     : 'Tap another photo to swap · Done to finish'
@@ -642,7 +679,7 @@ function controls() {
 }
 function draw() {
   fillBackground()
-  frames.forEach((_,i)=>paint(i,true))
+  drawOrder().forEach(i=>paint(i,true))
   renderText()
   controls()
 }
@@ -650,6 +687,8 @@ const touches = new Map()
 let gesture, pending = 0
 function stopGesture() {
   textDrag=null
+  dragging=null
+  guides=[]
   touches.clear()
   gesture = null
   cancelAnimationFrame(pending)
@@ -672,8 +711,14 @@ function measure() {
   const [a,b=a] = touches.values()
   return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
 }
+function framePoint(point,b,i) {
+  const t=transforms[i]
+  if(t?.turn) point=localPoint(point,{cx:b.left+b.width/2,cy:b.top+b.height/2,tilt:t.turn*Math.PI/180})
+  const p=localPoint(point,b)
+  return {...p,x:t?.flipX?2*b.left+b.width-p.x:p.x,y:t?.flipY?2*b.top+b.height-p.y:p.y}
+}
 function begin(i,tap) {
-  const b = box(i), s = source(i), m = localPoint(measure(),b)
+  const b = box(i), s = source(i), m = framePoint(measure(),b,i)
   gesture = {i,tap,b,m,z:edit(photos[i]).z,
     anchorX:s.x+(m.x-b.left)*s.w/b.width,
     anchorY:s.y+(m.y-b.top)*s.h/b.height}
@@ -681,6 +726,7 @@ function begin(i,tap) {
 function select(i) {
   const old = selected
   selected = i
+  if(customFrames) return draw()
   if (old>=0 && old!==i) paint(old)
   if (i>=0) paint(i)
   controls()
@@ -688,13 +734,15 @@ function select(i) {
 canvas.onpointerdown = e => {
   if (e.button!==0 || touches.size>=2) return
   const point = position(e)
+  if (decorating) return grabSticker(e,point)
   if (editingText) return grabText(e,point)
-  const i = gesture ? gesture.i : frames.findIndex((_,j)=>{
+  const i = gesture ? gesture.i : drawOrder().slice().reverse().find(j=>{
     const b = box(j)
-    const p=localPoint(point,b)
+    const p=framePoint(point,b,j)
     return p.x>=b.left && p.x<b.left+b.width && p.y>=b.top && p.y<b.top+b.height
   })
-  if (i<0) return
+  if (i===undefined) return
+  if(arranging) return startMove(e,point,i)
   if (filtering) return select(i)
   canvas.setPointerCapture(e.pointerId)
   touches.set(e.pointerId,point)
@@ -702,11 +750,12 @@ canvas.onpointerdown = e => {
   if (touches.size===2) select(i)
 }
 canvas.onpointermove = e => {
+  if(arranging||decorating) return moveLayer(e)
   if (editingText) return moveText(e)
   if (!touches.has(e.pointerId)) return
   touches.set(e.pointerId,position(e))
   const {i,b,m,z,anchorX,anchorY} = gesture
-  const now = localPoint(measure(),b)
+  const now = framePoint(measure(),b,i)
   if (gesture.tap) {
     if (Math.hypot(now.x-m.x,now.y-m.y)<5*canvas.width/canvas.getBoundingClientRect().width) return
     gesture.tap = false
@@ -720,6 +769,7 @@ canvas.onpointermove = e => {
   refresh()
 }
 canvas.onpointerup = e => {
+  finishMove(e)
   if (textDrag?.id===e.pointerId) textDrag=null
   if (!touches.delete(e.pointerId)) return
   const {i,tap} = gesture
@@ -738,6 +788,7 @@ canvas.onpointerup = e => {
   }
 }
 canvas.onpointercancel = canvas.onlostpointercapture = e => {
+  finishMove(e)
   if (textDrag?.id===e.pointerId) textDrag=null
   if (touches.has(e.pointerId)) { stopGesture(); draw() }
 }
