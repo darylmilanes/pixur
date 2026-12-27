@@ -1,4 +1,4 @@
-# pixur 2.3.1
+# pixur 2.3.2
 
 A device-local collage and carousel editor. Open the [app](https://darylmilanes.com/pixur/) over HTTPS or serve this folder on localhost. No build, accounts, API keys, or Firebase configuration are required.
 
@@ -20,6 +20,7 @@ Publish the root of main through GitHub Pages. Keep all scripts, icons and the m
 
 ## Release history
 
+- 2.3.2 supports whole-collage and single-photo filters and explains over-limit photo selections.
 - 2.3.1 adds adjustable diagonal angles with project and backup support.
 
 - 2.3 adds four basic grids, a 2.5-second startup intro and explicit save confirmations. Tap the project name for manual save. Background saves stay quiet. A share confirmation indicates handoff to the device, which controls the final destination.

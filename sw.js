@@ -1,6 +1,6 @@
-const cacheName='pixur-v2.3.1'
+const cacheName='pixur-v2.3.2'
 const assets=['./','index.html','manifest.webmanifest','favicon.ico','icon-192.png','icon-512.png','travel.svg',
-  ...['style.css','templates.js','filters.js','archive.js','app.js','studio.js','projects.js','release.js','mobile.js','mobile.css','grid.js'].map(path=>path+'?v=2.3.1')]
+  ...['style.css','templates.js','filters.js','archive.js','app.js','studio.js','projects.js','release.js','mobile.js','mobile.css','grid.js'].map(path=>path+'?v=2.3.2')]
 self.oninstall=event=>event.waitUntil(caches.open(cacheName).then(cache=>
   cache.addAll(assets.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})))))
 self.onmessage=event=>{if(event.data==='activate') event.waitUntil(self.skipWaiting())}

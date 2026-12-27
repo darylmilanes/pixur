@@ -49,7 +49,7 @@ function syncPicker(id){
   const {source,button,value}=pickers.get(id)
   button.hidden=source.hidden||id==='axis'&&slides===1
   const selectedButton=source.querySelector('.active')
-  value.textContent=selectedButton?.textContent||'Choose'
+  value.textContent=selectedButton?.textContent||(id==='presets'?'Mixed':'Choose')
   if(id==='orientation') value.textContent=ratio===1?'Square':ratio<1?'Vertical':'Horizontal'
   if(id==='axis') value.textContent=vertical?'Vertical':'Horizontal'
   if(id==='ratios'&&!selectedButton) value.textContent=Number(ratio.toFixed(3))+' : 1'

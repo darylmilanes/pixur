@@ -41,7 +41,7 @@ function ask(title, message, action, confirmLabel='Confirm') {
   $('#ok').onclick = () => { dialog.close(); action?.() }
   dialog.showModal()
 }
-$('#info').onclick = () => ask('pixur · v2.3.1','Choose 2–20 photos. In Layout, use + to add up to 10 slides. Smart connects photos across slides. Swipe in Preview. Choose orientation for the slide shape or slide flow for the swipe direction. For diagonal layouts, set Angle or tap Auto for a corner-to-corner slope. In Layout, drag the white handles to resize neighboring cells. Hold a photo and drag it onto another to swap. Tap a photo to replace or remove it. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Filters, tap a photo to adjust its colors or apply its settings to all photos. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then export your collage to save or share it. Projects save automatically in this browser. Tap the project name to save now. Clearing site data removes projects. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
+$('#info').onclick = () => ask('pixur · v2.3.2','Choose 2–20 photos. In Layout, use + to add up to 10 slides. Smart connects photos across slides. Swipe in Preview. Choose orientation for the slide shape or slide flow for the swipe direction. For diagonal layouts, set Angle or tap Auto for a corner-to-corner slope. In Layout, drag the white handles to resize neighboring cells. Hold a photo and drag it onto another to swap. Tap a photo to replace or remove it. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. Filters affect the whole collage by default. Tap a photo to edit only that photo. Tap it again or tap empty preview space to return to all photos. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then export your collage to save or share it. Projects save automatically in this browser. Tap the project name to save now. Clearing site data removes projects. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
 $('#cancel').onclick = () => dialog.close()
 dialog.onclick = e => { if (e.target === dialog) dialog.close() }
 function options(id, values, initial, change) {
@@ -375,53 +375,59 @@ function markChoice(id,choice) {
     button.setAttribute('aria-pressed',on)
   }
 }
+function filterTargets() {
+  return selected<0 ? photos : [photos[selected]]
+}
 function filterControls() {
-  if (!filtering || selected<0) return
-  const state=grade(photos[selected])
-  markChoice('#presets',state.preset)
+  if (!filtering || !photos.length) return
+  const states=filterTargets().map(grade)
+  const state=states[0]
+  const mixed=key=>states.some(s=>s[key]!==state[key])
+  markChoice('#presets',mixed('preset')?null:state.preset)
   const range=$('#amount')
   range.min=adjustment==='Strength'?0:-100
   range.value=state[adjustment]
   range.setAttribute('aria-label',adjustment)
-  $('#amountValue').textContent=range.value
+  $('#amountValue').textContent=mixed(adjustment)?'—':range.value
   $('#undoGrade').hidden=!previousGrades
-  $('#hint').textContent='Photo '+(selected+1)+' of '+photos.length+' · Tap a photo to edit it'
+  $('#copyGrade').hidden=selected<0
+  $('#resetGrade').textContent=selected<0?'Reset all':'Reset photo'
+  $('#hint').textContent=selected<0?'All photos · Tap a photo to edit it alone'
+    :'Photo '+(selected+1)+' · Tap again or outside for all'
 }
 function discardUndo() {
   previousGrades=null
   $('#undoGrade').hidden=true
 }
 options('#presets',Object.keys(looks),'Original',preset=>{
-  if (!filtering || selected<0) return
+  if (!filtering || !photos.length) return
   discardUndo()
-  const state=grade(photos[selected])
-  state.preset=preset
-  state.Strength=100
+  for(const photo of filterTargets()) Object.assign(grade(photo),{preset,Strength:100})
   $('#adjustments').children[0].click()
-  paint(selected)
+  draw()
 })
 options('#adjustments',adjustments,'Strength',name=>{
   adjustment=name
   filterControls()
 })
 $('#amount').oninput=e=>{
-  if (selected<0) return
+  if (!filtering) return
   discardUndo()
-  grade(photos[selected])[adjustment]=Number(e.target.value)
+  for(const photo of filterTargets()) grade(photo)[adjustment]=Number(e.target.value)
   $('#amountValue').textContent=e.target.value
   refresh()
 }
 $('#amount').onchange=()=>{
   stopGesture()
-  if (selected>=0) paint(selected)
+  draw()
 }
 $('#resetGrade').onclick=()=>{
   discardUndo()
-  grades.delete(photos[selected])
-  paint(selected)
-  filterControls()
+  for(const photo of filterTargets()) grades.delete(photo)
+  draw()
 }
 $('#copyGrade').onclick=()=>{
+  if(selected<0) return
   if (!previousGrades) previousGrades=new Map(photos.map(p=>[p,{...grade(p)}]))
   const state=grade(photos[selected])
   for(const p of photos) grades.set(p,{...state})
@@ -446,7 +452,7 @@ options('#tabs',['Layout','Background','Frame','Text','Filters','Arrange'],'Layo
       if(start<0 || start+btn.offsetWidth>tabs.clientWidth) tabs.scrollLeft+=start-8
     }
   }
-  if (photos.length) { stopGesture(); select(filtering||arranging ? Math.max(0,selected) : -1);renderText() }
+  if (photos.length) { stopGesture(); select(arranging ? Math.max(0,selected) : filtering ? selected : -1);renderText() }
   for (const name of ['Layout','Background','Frame','Text','Filters','Arrange']) {
     $('#'+name.toLowerCase()+'Panel').hidden = tab!==name
   }
@@ -547,7 +553,14 @@ picker.onchange = async () => {
   if (!list.length) return
   if (!photos.length) rememberScroll()
   const total = photos.length + list.length
-  if (total < 2 || total > 20) return toast('Choose 2–20 photos in total')
+  if (total > 20) {
+    const excess=total-20
+    const count=photos.length
+      ? `You already have ${photos.length} and selected ${list.length} more.`
+      : `You selected ${total} photos.`
+    return ask('20 photos maximum',`${count} Choose ${excess} fewer ${excess===1?'photo':'photos'} and try again. No photos were added.`)
+  }
+  if (total < 2) return toast('Choose at least 2 photos')
   $('main').inert = true
   const batch = []
   for (const file of list) {
@@ -562,6 +575,7 @@ picker.onchange = async () => {
     beginProject()
     window.scrollTo(0,0)
   }
+  discardUndo()
   photos.push(...batch)
   $('#editor').hidden = false
   $('#welcome').hidden = true
@@ -598,7 +612,7 @@ function strips(images, rows, vertical, weighted, start=0) {
 }
 function arrange() {
   if (photos.length) stopGesture()
-  selected = photos.length && (filtering||arranging) ? Math.max(0,selected) : -1
+  selected = photos.length && arranging ? Math.max(0,selected) : -1
   if (!photos.length) return
   resetArrange()
   stars()
@@ -738,9 +752,9 @@ function controls() {
     : 'Tap another photo to swap · Done to finish'
   if (selected>=0) $('#zoom').value = edit(photos[selected]).z
 }
-function draw() {
+function draw(quick=false) {
   fillBackground()
-  drawOrder().forEach(i=>paint(i,true))
+  drawOrder().forEach(i=>paint(i,true,quick===true))
   renderText()
   controls()
 }
@@ -759,6 +773,7 @@ function stopGesture() {
 function refresh() {
   if (!pending) pending = requestAnimationFrame(()=>{
     pending = 0
+    if (filtering && selected<0) return draw(true)
     if (selected>=0) {
       paint(selected,false,filtering)
       $('#zoom').value = edit(photos[selected]).z
@@ -793,15 +808,18 @@ function select(i) {
   if (i>=0) paint(i)
   controls()
 }
+$('#workArea').addEventListener('pointerdown',e=>{
+  if(filtering && selected>=0 && e.button===0 && e.target!==canvas && !e.target.closest('#panTools')) select(-1)
+})
 canvas.onpointerdown = e => {
   if (e.button!==0 || touches.size>=2) return
   const point = position(e)
   if (dividerDrag || swapDrag) return
   if (editingText) return grabText(e,point)
   const i = gesture ? gesture.i : hitPhoto(point)
+  if (filtering) return select(i===selected ? -1 : i??-1)
   if (i===undefined) return
   if(arranging) return startMove(e,point,i)
-  if (filtering) return select(i)
   canvas.setPointerCapture(e.pointerId)
   touches.set(e.pointerId,point)
   begin(i,touches.size===1)
