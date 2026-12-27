@@ -18,7 +18,7 @@
 <input hidden type="file" multiple accept="image/*" id="files">
 <section hidden id="editor">
 <div class="bar"><button id="reset">Start over</button><b id="count"></b><button id="add">＋ Add</button></div>
-<div id="stage"><canvas id="art" aria-label="Collage preview"></canvas></div>
+<div id="stage"><canvas id="art" aria-label="Collage preview"></canvas><canvas id="lettering" aria-hidden="true"></canvas></div>
 <div id="tools"><p id="hint">Drag to position · Pinch to zoom · Tap to select</p><div id="crop" hidden><label>Zoom <input id="zoom" type="range" min="1" max="5" step=".01" value="1"></label><button id="center">Reset</button><button id="done">Done</button></div></div>
 <div class="panel">
 <div class="row" id="tabs"></div>
@@ -38,6 +38,13 @@
 <label>Corners <input type="range" min="0" max="50" value="0" id="corners"></label>
 <label>Border <input type="range" min="0" max="12" value="0" id="border"></label>
 <div id="inks" class="swatches" aria-label="Border colors"></div>
+</div>
+<div class="settings" id="textPanel" hidden>
+<div class="row" id="kinds"></div>
+<div class="row"><input id="words" type="text" maxlength="120" autocomplete="off" aria-label="Text"><button id="clearText">Clear</button></div>
+<div class="row" id="fonts"></div>
+<label>Size <input type="range" id="size" min="2" max="14" step=".25"></label>
+<div class="swatches" id="textColors" aria-label="Text colors"></div>
 </div>
 <button class="primary" id="save">↓ Save collage</button>
 </div></section>

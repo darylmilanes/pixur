@@ -17,13 +17,18 @@ function ask(title, message, action) {
   $('#ok').onclick = () => { dialog.close(); action?.() }
   dialog.showModal()
 }
-$('#info').onclick = () => ask('pixur · v1.2','Choose 2–20 photos. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. Tap two frames to swap them, then save your collage before leaving. Photos stay on this device. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
+$('#info').onclick = () => ask('pixur · v1.3','Choose 2–20 photos. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then save your collage before leaving. Photos stay on this device. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
 $('#cancel').onclick = () => dialog.close()
 dialog.onclick = e => { if (e.target === dialog) dialog.close() }
 $('#reset').onclick = () => ask('Start over?', 'This clears the current collage. Your original photos stay untouched.', () => {
   stopGesture()
+  layers=newLayers()
+  bounds.clear()
+  overlay.width=1
   backdrop = null
   photos = []
+  $('#kinds').children[0].click()
+  $('#tabs').children[0].click()
   selected = -1
   canvas.width = 1
   $('#editor').hidden = true
@@ -90,8 +95,122 @@ function swatches(id,choices,current,apply) {
     row.append(button)
   }
 }
-options('#tabs',['Layout','Background','Frame'],'Layout',tab=>{
-  for (const name of ['Layout','Background','Frame']) {
+// Keep type on a separate surface so partial photo repaints never erase it.
+const overlay = $('#lettering'), pen = overlay.getContext('2d')
+const fonts = {
+  Sans:['700','system-ui, sans-serif'], Serif:['bold','Georgia, serif'],
+  Italic:['italic','Georgia, serif'], Mono:['500','monospace']
+}
+function newLayers() {
+  const layer = (placeholder,y,size,font) => ({placeholder,y,size,font,x:.5,value:'',color:'#ffffff'})
+  return {
+    Destination:layer('e.g. Tagaytay',.14,9,'Serif'),
+    Date:layer('e.g. 25 December 2026',.26,4,'Mono'),
+    Caption:layer('Write a caption',.84,5,'Sans')
+  }
+}
+let layers=newLayers(), active=layers.Destination, editingText=false, textDrag=null
+const bounds=new Map()
+function renderText() {
+  if (!Object.values(layers).some(item=>item.value.trim())) {
+    bounds.clear()
+    overlay.hidden=true
+    overlay.width=1
+    return
+  }
+  overlay.hidden=false
+  const w=canvas.width, h=canvas.height
+  if (overlay.width!==w || overlay.height!==h) {
+    overlay.width=w
+    overlay.height=h
+  }
+  pen.clearRect(0,0,w,h)
+  bounds.clear()
+  const unit=Math.min(w,h)/100
+  for (const item of Object.values(layers)) {
+    const str=item.value.trim()
+    if (!str) continue
+    const [weight,family]=fonts[item.font]
+    let size=item.size*unit, lines, width
+    // Reflow long captions and shrink exceptionally long unbroken words.
+    do {
+      pen.font=weight+' '+size+'px '+family
+      lines=[]
+      let line=''
+      for (const word of str.split(/\s+/)) {
+        const next=line ? line+' '+word : word
+        if (line && pen.measureText(next).width>w*.89) {
+          lines.push(line)
+          line=word
+        } else line=next
+      }
+      lines.push(line)
+      width=Math.max(...lines.map(t=>pen.measureText(t).width))
+      if ((width<=w*.89 && lines.length*size*1.3<=h*.85) || size<=4) break
+      size*=.9
+    } while (true)
+    const step=size*1.3, height=step*lines.length
+    const dx=width/2+3*unit, dy=height/2+2*unit
+    const x=clamp(item.x*w,dx,w-dx), y=clamp(item.y*h,dy,h-dy)
+    bounds.set(item,{x,y,dx,dy})
+    pen.textAlign='center'
+    pen.textBaseline='middle'
+    pen.fillStyle=item.color
+    pen.shadowColor='rgba(0,0,0,.65)'
+    pen.shadowBlur=size*.14
+    pen.shadowOffsetY=size*.045
+    lines.forEach((line,i)=>pen.fillText(line,x,y+(i-(lines.length-1)/2)*step))
+  }
+}
+function chooseLayer(name) {
+  textDrag=null
+  active=layers[name]
+  $('#words').value=active.value
+  $('#words').placeholder=active.placeholder
+  $('#words').setAttribute('aria-label',name)
+  $('#size').value=active.size
+  $('#fonts').replaceChildren()
+  options('#fonts',Object.keys(fonts),active.font,v=>{
+    active.font=v
+    if (photos.length) renderText()
+  })
+  swatches('#textColors',palette,active.color,v=>active.color=v)
+}
+options('#kinds',Object.keys(layers),'Destination',chooseLayer)
+$('#words').oninput=e=>{ active.value=e.target.value; renderText() }
+$('#size').oninput=e=>{ active.size=Number(e.target.value); renderText() }
+$('#clearText').onclick=()=>{
+  active.value=''
+  $('#words').value=''
+  renderText()
+}
+function grabText(e,point) {
+  if (textDrag) return
+  const items=Object.values(layers)
+  const target=[active,...items.slice().reverse()].find(item=>{
+    const b=bounds.get(item)
+    return b && Math.abs(point.x-b.x)<=b.dx && Math.abs(point.y-b.y)<=b.dy
+  })
+  if (!target) return
+  const b=bounds.get(target)
+  if (target!==active) $('#kinds').children[items.indexOf(target)].click()
+  canvas.setPointerCapture(e.pointerId)
+  textDrag={id:e.pointerId,target,offsetX:b.x-point.x,offsetY:b.y-point.y}
+}
+function moveText(e) {
+  if (textDrag?.id!==e.pointerId) return
+  const {target,offsetX,offsetY}=textDrag
+  if (!bounds.has(target)) return
+  const {dx,dy}=bounds.get(target)
+  const p=position(e)
+  target.x=clamp(p.x+offsetX,dx,canvas.width-dx)/canvas.width
+  target.y=clamp(p.y+offsetY,dy,canvas.height-dy)/canvas.height
+  renderText()
+}
+options('#tabs',['Layout','Background','Frame','Text'],'Layout',tab=>{
+  editingText=tab==='Text'
+  if (photos.length) { stopGesture(); select(-1) }
+  for (const name of ['Layout','Background','Frame','Text']) {
     $('#'+name.toLowerCase()+'Panel').hidden = tab!==name
   }
 })
@@ -317,18 +436,20 @@ function paint(i,full=false) {
 }
 function controls() {
   $('#crop').hidden = selected<0
-  $('#hint').textContent = selected<0 ? 'Drag to position · Pinch to zoom · Tap to select'
+  $('#hint').textContent = editingText ? 'Drag text to position it · Clear removes the selected text' : selected<0 ? 'Drag to position · Pinch to zoom · Tap to select'
     : 'Tap another photo to swap · Done to finish'
   if (selected>=0) $('#zoom').value = edit(photos[selected]).z
 }
 function draw() {
   fillBackground()
   frames.forEach((_,i)=>paint(i,true))
+  renderText()
   controls()
 }
 const touches = new Map()
 let gesture, pending = 0
 function stopGesture() {
+  textDrag=null
   touches.clear()
   gesture = null
   cancelAnimationFrame(pending)
@@ -367,6 +488,7 @@ function select(i) {
 canvas.onpointerdown = e => {
   if (e.button!==0 || touches.size>=2) return
   const point = position(e)
+  if (editingText) return grabText(e,point)
   const i = gesture ? gesture.i : frames.findIndex((_,j)=>{
     const b = box(j)
     return point.x>=b.left && point.x<b.left+b.width && point.y>=b.top && point.y<b.top+b.height
@@ -378,6 +500,7 @@ canvas.onpointerdown = e => {
   if (touches.size===2) select(i)
 }
 canvas.onpointermove = e => {
+  if (editingText) return moveText(e)
   if (!touches.has(e.pointerId)) return
   touches.set(e.pointerId,position(e))
   const {i,b,m,z,anchorX,anchorY} = gesture
@@ -395,6 +518,7 @@ canvas.onpointermove = e => {
   refresh()
 }
 canvas.onpointerup = e => {
+  if (textDrag?.id===e.pointerId) textDrag=null
   if (!touches.delete(e.pointerId)) return
   const {i,tap} = gesture
   if (touches.size) return begin(i,false)
@@ -412,6 +536,7 @@ canvas.onpointerup = e => {
   }
 }
 canvas.onpointercancel = canvas.onlostpointercapture = e => {
+  if (textDrag?.id===e.pointerId) textDrag=null
   if (touches.has(e.pointerId)) { stopGesture(); draw() }
 }
 $('#zoom').oninput = e => {
@@ -435,6 +560,7 @@ $('#save').onclick = () => {
   selected=-1
   draw()
   const jpg = format==='JPEG'
+  if (bounds.size) ctx.drawImage(overlay,0,0)
   canvas.toBlob(blob => {
     if(!blob) return toast('Could not export. Try another format.')
     const link = document.createElement('a')
@@ -445,5 +571,7 @@ $('#save').onclick = () => {
     link.remove()
     setTimeout(()=>URL.revokeObjectURL(link.href),60000)
   },jpg?'image/jpeg':'image/png',.94)
+  // toBlob snapshots synchronously. Keep the interactive photo surface clean.
+  if (bounds.size) draw()
 }
 if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>toast('Offline mode unavailable'))

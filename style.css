@@ -48,3 +48,14 @@ canvas{touch-action:none;user-select:none;-webkit-touch-callout:none}
 #tabs .active{color:#5225bd;background:#ede7fc;box-shadow:none}
 #backgroundNote{margin:4px 0;font-size:12px}
 #stage{height:clamp(190px,calc(100dvh - 465px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),610px)}
+#stage canvas{grid-area:1/1}
+#lettering{pointer-events:none;box-shadow:none}
+#tabs button:nth-child(2){flex:1.55}
+#textPanel{gap:3px}
+#textPanel button{padding:7px 0}
+#textPanel #words{background:white;color:#21202a;border:1px solid #dedbe4;border-radius:9px;padding:4px 9px;font:16px system-ui;height:36px;flex:1;min-width:0}
+#textPanel #clearText{flex:0 0 54px}
+#fonts button:nth-child(2){font: bold 15px Georgia,serif}
+#fonts button:nth-child(3){font:italic 15px Georgia,serif}
+#fonts button:nth-child(4){font-family:monospace}
+#editor:has(#textPanel:not([hidden])) #tools{height:36px}
