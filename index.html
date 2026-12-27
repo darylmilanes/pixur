@@ -3,10 +3,16 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#faf9f7"><title>pixur · Collage maker</title>
 <link rel="icon" href="favicon.ico"><link rel="apple-touch-icon" href="icon-192.png">
-<link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css">
-<script defer src="templates.js"></script><script defer src="filters.js"></script><script defer src="archive.js"></script><script defer src="app.js"></script><script defer src="studio.js"></script><script defer src="projects.js"></script></head>
+<link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css?v=2.0">
+<script defer src="templates.js?v=2.0"></script><script defer src="filters.js?v=2.0"></script><script defer src="archive.js?v=2.0"></script><script defer src="app.js?v=2.0"></script><script defer src="studio.js?v=2.0"></script><script defer src="projects.js?v=2.0"></script><script defer src="release.js?v=2.0"></script></head>
 <body>
-<header><strong><img src="icon-192.png" alt="">pixur</strong><div class="row"><button id="undo" aria-label="Undo" disabled>↶</button><button id="redo" aria-label="Redo" disabled>↷</button><button id="info" aria-label="About Pixur">?</button></div></header>
+<div id="splash" aria-hidden="true"><img src="icon-192.png" alt=""><strong>pixur</strong></div>
+<header>
+<button id="menuButton" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h13M3 18h18"/></svg></button>
+<strong><img src="icon-192.png" alt="">pixur</strong><small>v2.0</small>
+<div class="row"><button id="undo" aria-label="Undo" disabled><svg viewBox="0 0 24 24"><path d="M9 4 3 10l6 6M4 10h10a7 7 0 0 1 7 7v2"/></svg></button><button id="redo" aria-label="Redo" disabled><svg viewBox="0 0 24 24"><path d="m15 4 6 6-6 6M20 10H10a7 7 0 0 0-7 7v2"/></svg></button></div>
+</header>
+
 <main>
 <section id="welcome">
 <img class="scene" src="travel.svg" alt="A sunset, an island and a mountain lake arranged in a collage">
@@ -23,7 +29,8 @@
 <input hidden type="file" multiple accept="image/*" id="files">
 <section hidden id="editor">
 <div class="bar"><button id="reset">‹ Projects</button><button id="sync"><b id="count"></b><small id="status" role="status"></small></button><button id="add">＋ Add</button></div>
-<div id="stage"><canvas id="art" aria-label="Collage preview"></canvas><canvas id="lettering" aria-hidden="true"></canvas></div>
+<div id="workArea"><div id="stage"><canvas id="art" aria-label="Collage preview"></canvas><canvas id="lettering" aria-hidden="true"></canvas></div>
+<div id="panTools" hidden><button id="overview">Fit all</button><input type="range" id="pan" min="0" max="1000" value="0" aria-label="Move across the panorama"></div></div>
 <div id="tools"><p id="hint">Drag to position · Pinch to zoom · Tap to select</p><div id="crop" hidden><label>Zoom <input id="zoom" type="range" min="1" max="5" step=".01" value="1"></label><button id="center">Reset</button><button id="done">Done</button></div></div>
 <div class="panel">
 <div class="row" id="tabs"></div>
@@ -94,4 +101,16 @@
 <dialog id="viewer"><div id="strip"></div><div class="row"><button id="prev">‹</button><b id="pageIndex"></b><button id="next">›</button><button id="closeView">Done</button></div></dialog>
 <dialog id="ratioDialog"><h2>Slide proportions</h2><div class="row"><input type="number" inputmode="decimal" id="rw" aria-label="Width" value="4">×<input type="number" inputmode="decimal" id="rh" aria-label="Height" value="5"></div><small>Width and height, from 1:3 to 3:1</small><div class="row"><button id="cancelRatio">Cancel</button><button class="primary" id="setRatio">Apply</button></div></dialog>
 <input type="file" id="fontFile" accept=".woff,.woff2,.ttf,.otf" hidden>
+<dialog id="menu" aria-label="Pixur menu">
+<strong><img src="icon-192.png" alt="">pixur</strong>
+<button id="returnHome"><svg viewBox="0 0 24 24"><path d="M3 6h7l2 3h9v11H3z"/></svg>My projects</button>
+<button id="backupCurrent"><svg viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M3 16v5h18v-5"/></svg>Back up project</button>
+<button id="restore"><svg viewBox="0 0 24 24"><path d="M12 16V3M6 9l6-6 6 6M3 16v5h18v-5"/></svg>Restore backup</button>
+<button id="storage"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 13h18M7 17h2"/></svg>Device storage</button>
+<button id="refresh"><svg viewBox="0 0 24 24"><path d="M21 5v6h-6M21 11a9 9 0 1 0-2 7"/></svg>Refresh app</button>
+<button id="info"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg>How to use Pixur</button>
+</dialog>
+<dialog id="projectMenu"><h2 id="projectTitle"></h2><div id="projectActions"></div><button id="projectClose">Cancel</button></dialog>
+<input id="restoreFile" type="file" hidden accept=".zip,application/zip">
+<dialog id="backupDialog"><h2>Project backup</h2><p id="backupStatus"></p><div class="row"><button id="cancelBackup">Close</button><button class="primary" id="saveBackup" disabled>Save ZIP</button></div></dialog>
 </body></html>

@@ -1,0 +1,27 @@
+# pixur 2.0
+
+A device-local collage and carousel editor. Open the [app](https://darylmilanes.com/pixur/) over HTTPS or serve this folder on localhost. No build, accounts, API keys, or Firebase configuration are required.
+
+## Make a carousel
+
+1. Select 2–20 photos. In Layout, select Smart and use + beside the slide count for a continuous layout across up to ten slides. The aspect ratio applies to each slide.
+2. Use the panorama slider or Fit all on long projects. Dashed lines are slide boundaries. Preview lets you swipe between slides.
+3. Drag to crop or pinch to zoom. Tap two photos to swap. Scroll the tool tabs to Arrange to move and resize frames, rotate, flip and change the stacking order. Changing layout, ratio or slide count rebuilds frames. Undo restores the previous arrangement.
+4. Text supports three independently positioned labels and one imported font per project, up to 3 MB. Stickers are placed over text. Emoji appearance depends on your device. Favorite templates have a star in Layout.
+5. In Export collage choose JPEG or PNG and the long edge per slide. Navigate to an individual slide or prepare Download all and tap Save ZIP. Only devices that support sharing image files show Share. Export resolution does not recover source detail lost during scaling.
+
+## Storage and updates
+
+Wait for Saved before closing. Projects are local to this browser and origin. Clearing website data or device storage eviction may remove them. Undo and redo cover up to 40 in-session states. Use the project menu to rename, duplicate, back up or delete. Project backups are ZIP files with original photos (including any embedded metadata), edit settings and any imported font. Keep them private. Restore an unmodified Pixur backup from the main menu. Restoration adds a separate copy. Slide ZIPs contain finished pictures only.
+
+## Deployment
+
+Publish the root of main through GitHub Pages. Keep all scripts, icons and the manifest together. On updates change the asset query strings and service worker cache name together. Visit online once before offline use. Refresh app checks for a new worker and attempts to reopen the saved project. For an older build without Refresh app, close all Pixur tabs and reopen online after the worker installs.
+
+## Release history
+
+- 1.8 adds slide layout, guides, swipe preview, individual image export and ZIP downloads.
+- 1.9 adds free placement, photo transforms, stickers, text effects, custom fonts and ratios, favorites, duplication and undo/redo.
+- 2.0 adds backups, storage information, panorama navigation, responsive controls, app updates, versioned offline assets and memory adjustments.
+
+Before publishing changes, test small and large projects with portrait and landscape photos. Check the seam between exported slides, browser file sharing, storage failures, backup restoration, offline startup, keyboard navigation, and reopening after a service worker upgrade.

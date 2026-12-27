@@ -18,7 +18,7 @@ function ask(title, message, action, confirmLabel='Confirm') {
   $('#ok').onclick = () => { dialog.close(); action?.() }
   dialog.showModal()
 }
-$('#info').onclick = () => ask('pixur · v1.9','Choose 2–20 photos. Explore six creative templates in Layout. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Filters, tap a photo to adjust its colors or apply its settings to all photos. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then export your collage to download or share it. Projects save automatically in this browser. Tap the project name to save now. Clearing site data removes projects. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
+$('#info').onclick = () => ask('pixur · v2.0','Choose 2–20 photos. In Layout, use + to add up to 10 slides. Smart connects photos across slides. Preview to swipe. Export one slide or download the ZIP. Swipe the tool tabs for Arrange and Stickers. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Filters, tap a photo to adjust its colors or apply its settings to all photos. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then export your collage to download or share it. Projects save automatically in this browser. Tap the project name to save now. Clearing site data removes projects. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
 $('#cancel').onclick = () => dialog.close()
 dialog.onclick = e => { if (e.target === dialog) dialog.close() }
 function options(id, values, initial, change) {
@@ -59,6 +59,7 @@ function resizeScene() {
   const aspect=ratio*slides
   canvas.width=Math.round(2400*Math.min(1,aspect))
   canvas.height=Math.round(2400/Math.max(1,aspect))
+  if(typeof fitPanorama==="function") fitPanorama()
 }
 function slideGuides() {
   if(slides===1) return
@@ -403,6 +404,14 @@ options('#tabs',['Layout','Background','Frame','Text','Filters','Arrange','Stick
   decorating=tab==='Stickers'
   filtering=tab==='Filters'
   editingText=tab==='Text'
+  if(photos.length) {
+    const tabs=$('#tabs')
+    const btn=tabs.querySelector('.active')
+    if (btn && btn.offsetLeft!==undefined) {
+      const start=btn.getBoundingClientRect().left-tabs.getBoundingClientRect().left
+      if(start<0 || start+btn.offsetWidth>tabs.clientWidth) tabs.scrollLeft+=start-8
+    }
+  }
   if (photos.length) { stopGesture(); select(filtering||arranging ? Math.max(0,selected) : -1);stickerTools();renderText() }
   for (const name of ['Layout','Background','Frame','Text','Filters','Arrange','Stickers']) {
     $('#'+name.toLowerCase()+'Panel').hidden = tab!==name
@@ -480,9 +489,11 @@ function fillBackground() {
 
 // Decode one at a time and bound the working set on mobile.
 async function decode(file, limit) {
+  // Decode serially and release the full-resolution image after downsampling.
   const url = URL.createObjectURL(file)
   try {
     const img = new Image()
+    img.decoding="async"
     img.src = url
     await img.decode()
     const scale = Math.min(1,limit/Math.max(img.naturalWidth,img.naturalHeight))
@@ -490,6 +501,7 @@ async function decode(file, limit) {
     photo.width = Math.max(1,Math.round(img.naturalWidth*scale))
     photo.height = Math.max(1,Math.round(img.naturalHeight*scale))
     photo.getContext('2d').drawImage(img,0,0,photo.width,photo.height)
+    img.removeAttribute('src')
     sources.set(photo,{file,limit})
     return photo
   } finally { URL.revokeObjectURL(url) }
@@ -499,19 +511,23 @@ picker.onchange = async () => {
   const list = Array.from(picker.files)
   picker.value = ''
   if (!list.length) return
+  if (!photos.length) rememberScroll()
   const total = photos.length + list.length
   if (total < 2 || total > 20) return toast('Choose 2–20 photos in total')
   $('main').inert = true
   const batch = []
   for (const file of list) {
     toast('Opening photo '+(list.indexOf(file)+1)+' of '+list.length,60000)
-    try { batch.push(await decode(file,total <= 6 ? 1920 : 1280)) } catch {}
+    try { batch.push(await decode(file,total <= 6 ? 1920 : total<=12 ? 1440 : 1024)) } catch {}
   }
   $('main').inert = false
   $('output').hidden = true
   if (photos.length + batch.length < 2) return toast('Choose at least two readable photos')
   if (batch.length !== list.length) toast('Some photos could not open. Try JPEG or PNG.')
-  if (!photos.length) beginProject()
+  if (!photos.length) {
+    beginProject()
+    window.scrollTo(0,0)
+  }
   photos.push(...batch)
   $('#editor').hidden = false
   $('#welcome').hidden = true

@@ -139,6 +139,37 @@ function removeSticker(keep) {
 }
 $('#topSymbol').onclick=()=>removeSticker(true)
 $('#removeSymbol').onclick=()=>removeSticker(false)
+// Draw geometry directly so the core stickers do not depend on symbol fonts.
+function stamp(c,symbol,x,y,size) {
+  const index=symbols.indexOf(symbol)
+  if(index>=8) {c.fillText(symbol,x,y);return}
+  c.save()
+  c.translate(x,y)
+  c.scale(size/100,size/100)
+  c.beginPath()
+  if(index===0) {
+    const outline=[[0,-49],[7,-35],[7,-11],[46,14],[46,22],[7,9],[6,34],[19,44],[19,49],[0,44],[-19,49],[-19,44],[-6,34],[-7,9],[-46,22],[-46,14],[-7,-11],[-7,-35]]
+    c.rotate(.6)
+    for(const p of outline)c.lineTo(...p)
+  } else if(index===2) {
+    c.moveTo(0,43)
+    c.bezierCurveTo(-93,-18,-27,-67,0,-26)
+    c.bezierCurveTo(27,-67,93,-18,0,43)
+  } else if(index===5) c.arc(0,0,45,0,Math.PI*2)
+  else if(index===6) c.rect(-43,-43,86,86)
+  else if(index===7) {c.moveTo(0,-46);c.lineTo(48,40);c.lineTo(-48,40)}
+  else {
+    const points=index===1?12:index===3?4:5
+    for(let j=0;j<points*2;j++) {
+      const angle=j*Math.PI/points-Math.PI/2
+      const r=j%2===0?49:index===1?32:index===3?13:21
+      c.lineTo(r*Math.cos(angle),r*Math.sin(angle))
+    }
+  }
+  c.closePath()
+  c.fill()
+  c.restore()
+}
 function stickerDraw(c,w,h,editing){
   c.save()
   c.textBaseline='middle'
@@ -147,7 +178,7 @@ function stickerDraw(c,w,h,editing){
     const size=Math.min(w,h)*item.size/100
     c.font=size+'px sans-serif'
     c.fillStyle=item.color
-    c.fillText(item.symbol,item.x*w,item.y*h)
+    stamp(c,item.symbol,item.x*w,item.y*h,size)
     if(editing && decorating && i===decal) {
       c.strokeStyle='#895aff'
       c.lineWidth=3

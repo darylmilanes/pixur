@@ -1,10 +1,19 @@
-const cacheName = 'pixur-v1.9'
-const assets = ['./','index.html','style.css','templates.js','filters.js','archive.js','app.js','studio.js','projects.js','manifest.webmanifest','travel.svg','favicon.ico','icon-192.png','icon-512.png']
-self.oninstall = event => event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(assets)))
-self.onactivate = event => event.waitUntil(Promise.all([caches.delete('pixur-v1.0'), caches.delete('pixur-v1.1'), caches.delete('pixur-v1.2'), caches.delete('pixur-v1.3'), caches.delete('pixur-v1.4'), caches.delete('pixur-v1.5'), caches.delete('pixur-v1.6'), caches.delete('pixur-v1.7'), caches.delete('pixur-v1.8'), self.clients.claim()]))
-self.onfetch = event => {
-  if(event.request.method==='GET' && event.request.url.startsWith(self.registration.scope)) {
-    event.respondWith(caches.open(cacheName).then(async cache =>
-      await cache.match(event.request,{ignoreSearch:true}) || fetch(event.request)))
-  }
+const cacheName='pixur-v2.0'
+const assets=['./','index.html','manifest.webmanifest','favicon.ico','icon-192.png','icon-512.png','travel.svg',
+  ...['style.css','templates.js','filters.js','archive.js','app.js','studio.js','projects.js','release.js'].map(path=>path+'?v=2.0')]
+self.oninstall=event=>event.waitUntil(caches.open(cacheName).then(cache=>
+  cache.addAll(assets.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})))))
+self.onmessage=event=>{if(event.data==='activate') event.waitUntil(self.skipWaiting())}
+self.onactivate=event=>event.waitUntil((async()=>{
+  for(const key of await caches.keys()) if(key.startsWith('pixur-v')&&key!==cacheName) await caches.delete(key)
+  await self.clients.claim()
+})())
+self.onfetch=event=>{
+  const req=event.request
+  if(req.method!=='GET'||!req.url.startsWith(self.registration.scope)||req.cache==='reload') return
+  event.respondWith((async()=>{
+    const cache=await caches.open(cacheName)
+    const match=await cache.match(req,{ignoreSearch:req.mode==='navigate'})
+    return match||fetch(req)
+  })())
 }

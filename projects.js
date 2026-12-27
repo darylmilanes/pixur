@@ -52,6 +52,10 @@ async function persist(record,added=[],remove=false) {
           records.delete(record.id)
           for (const item of record.items) files.delete([record.id,item.key])
         } else {
+          // Remove detached photos when undoing an import.
+          for(const old of req.result?.items??[]) {
+            if(!record.items.some(item=>item.key===old.key)) files.delete([record.id,old.key])
+          }
           for (const item of added) files.put(item.blob,[record.id,item.key])
           records.put({...record,revision:record.revision+1})
         }
@@ -85,7 +89,7 @@ function snapshot() {
   const items=photos.map(photo=>{
     const src=sources.get(photo)
     if (!src.key) src.key=crypto.randomUUID()
-    if (src.file) added.push({key:src.key,blob:src.file.slice(0,src.file.size,src.file.type),src})
+    if (!src.stored && src.file) added.push({key:src.key,blob:src.file.slice(0,src.file.size,src.file.type),src})
     return {key:src.key,limit:src.limit,crop:{...edit(photo)},grade:{...grade(photo)}}
   })
   const record=structuredClone({...project,...sceneState(),updated:Date.now(),thumbnail:thumbnail(),items,fontData})
@@ -109,7 +113,11 @@ function flush() {
       dirty=false
       const {record,added}=snapshot()
       project.revision=await persist(record,added)
-      for(const {src} of added) delete src.file
+      for(const step of timeline) for(const photo of step.photos) {
+        const src=sources.get(photo)
+        if(src?.file) src.stored=record.items.some(item=>item.key===src.key)
+      }
+      for(const {src} of added) src.stored=true
     }
     statusMessage('Saved · '+photos.length+' photos')
     return true
@@ -162,6 +170,7 @@ function applySettings(record) {
 async function resumeProject(id) {
   $('main').inert=true
   try {
+    rememberScroll()
     const record=await readStore('projects',id)
     const batch=[]
     for (const item of record.items) {
@@ -177,6 +186,7 @@ async function resumeProject(id) {
     applySettings(record)
     frames=record.frames
     photos=batch
+    if(typeof pan!=="undefined") pan.value=0
     resizeScene()
     draw()
     project={id,name:record.name,revision:record.revision}
@@ -185,6 +195,7 @@ async function resumeProject(id) {
     $('#add').disabled=photos.length===20
     $('#welcome').hidden=true
     $('#editor').hidden=false
+    window.scrollTo?.(0,0)
     $('output').hidden=true
     statusMessage('Saved · '+photos.length+' photos')
   } catch {
@@ -238,7 +249,16 @@ async function gallery() {
       remove.onclick=()=>ask('Delete project?','“'+record.name+'” and its saved photos will be removed from Pixur. Your camera roll is unchanged.',()=>manage(record,true),'Delete')
       const copy=element('button','Copy')
       copy.onclick=()=>duplicate(record)
-      row.append(open,editName,copy,remove)
+      const more=element('button','•••')
+      more.setAttribute('aria-label','Manage '+record.name)
+      more.onclick=()=>{
+        $('#projectTitle').textContent=record.name
+        const backup=element('button','Back up')
+        backup.onclick=()=>offerBackup(record)
+        $('#projectActions').replaceChildren(editName,copy,backup,remove)
+        $('#projectMenu').showModal()
+      }
+      row.append(open,more)
       cards.append(row)
     }
     $('#gallery').hidden=!records.length
@@ -263,7 +283,7 @@ function home() {
   applySettings()
   $('#editor').hidden=true
   $('#welcome').hidden=false
-  gallery()
+  gallery().then(restoreScroll)
 }
 $('#reset').onclick=async()=>{
   $('main').inert=true
@@ -281,7 +301,7 @@ $('#sync').onclick=()=>{
 $('#editor').addEventListener('click',e=>{
   if(e.target.closest('#layouts,#ratios,#backgroundPanel,#inks,#fonts,#textColors,#clearText,#presets,#resetGrade,#copyGrade,#undoGrade,#center')) queueSave()
 })
-$('#editor').addEventListener('input',()=>queueSave(550,true))
+$('#editor').addEventListener('input',e=>{ if(e.target.id!=='pan')queueSave(550,true) })
 for(const event of ['pointerup','pointercancel']) canvas.addEventListener(event,()=>queueSave())
 for(const event of ['input','click']) exportPanel.addEventListener(event,e=>{
   if(e.target.closest('#formats,#sizes,#quality')) queueSave()
