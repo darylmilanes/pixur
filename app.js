@@ -17,7 +17,7 @@ function ask(title, message, action) {
   $('#ok').onclick = () => { dialog.close(); action?.() }
   dialog.showModal()
 }
-$('#info').onclick = () => ask('pixur · v1.3','Choose 2–20 photos. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then save your collage before leaving. Photos stay on this device. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
+$('#info').onclick = () => ask('pixur · v1.4','Choose 2–20 photos. Explore six creative templates in Layout. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then save your collage before leaving. Photos stay on this device. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
 $('#cancel').onclick = () => dialog.close()
 dialog.onclick = e => { if (e.target === dialog) dialog.close() }
 $('#reset').onclick = () => ask('Start over?', 'This clears the current collage. Your original photos stay untouched.', () => {
@@ -51,7 +51,7 @@ function options(id, values, initial, change) {
   }
   row.querySelector('.active').click()
 }
-options('#layouts',['Smart','Grid','Feature','Mosaic'],'Smart',v => {layout=v; arrange()})
+options('#layouts',['Smart','Grid','Feature','Mosaic',...templates],'Smart',v => {layout=v; arrange()})
 options('#ratios',['1:1','4:5','9:16','3:2','16:9'],'4:5',v => {
   const [w,h] = v.split(':')
   ratio = w/h
@@ -357,6 +357,11 @@ function arrange() {
   const n = photos.length
   canvas.width = Math.round(2400*Math.min(1,ratio))
   canvas.height = Math.round(2400/Math.max(1,ratio))
+  if (templates.includes(layout)) {
+    frames=compose(layout,photos,ratio)
+    draw()
+    return
+  }
   let best = Infinity
   for (const vertical of [false,true]) {
     for (const mode of layout==='Smart'?['Grid','Mosaic','Feature']:[layout]) {
@@ -391,11 +396,12 @@ function box(i) {
   const gap = Math.round(Number($('#gap').value)*Math.min(canvas.width,canvas.height)/500)
   const left = Math.round(x*(canvas.width-gap))+gap
   const top = Math.round(y*(canvas.height-gap))+gap
-  return {
+  const cell = {
     left, top,
     width: Math.round((x+w)*(canvas.width-gap))-left,
     height: Math.round((y+h)*(canvas.height-gap))-top
   }
+  return templates.includes(layout) ? mount(layout,i,cell) : cell
 }
 function source(i,z=edit(photos[i]).z) {
   const p = photos[i], b = box(i), state = edit(p)
@@ -412,11 +418,14 @@ function paint(i,full=false) {
   const border=Math.min(short/5,Number($('#border').value)*Math.min(canvas.width,canvas.height)/500)
   ctx.save()
   if (!full) {
+    const area=b.cell||b
     ctx.beginPath()
-    ctx.rect(x,y,w,h)
+    ctx.rect(area.left,area.top,area.width,area.height)
     ctx.clip()
     fillBackground()
   }
+  if (b.cell) decorate(ctx,layout,b)
+  ctx.save()
   ctx.beginPath()
   if (radius) ctx.roundRect(x,y,w,h,radius)
   else ctx.rect(x,y,w,h)
@@ -432,6 +441,8 @@ function paint(i,full=false) {
     ctx.strokeStyle='#8044ff'
     ctx.stroke()
   }
+  ctx.restore()
+  if (layout==='Scrapbook') tape(ctx,b,i)
   ctx.restore()
 }
 function controls() {
@@ -473,7 +484,7 @@ function measure() {
   return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
 }
 function begin(i,tap) {
-  const b = box(i), s = source(i), m = measure()
+  const b = box(i), s = source(i), m = localPoint(measure(),b)
   gesture = {i,tap,b,m,z:edit(photos[i]).z,
     anchorX:s.x+(m.x-b.left)*s.w/b.width,
     anchorY:s.y+(m.y-b.top)*s.h/b.height}
@@ -491,7 +502,8 @@ canvas.onpointerdown = e => {
   if (editingText) return grabText(e,point)
   const i = gesture ? gesture.i : frames.findIndex((_,j)=>{
     const b = box(j)
-    return point.x>=b.left && point.x<b.left+b.width && point.y>=b.top && point.y<b.top+b.height
+    const p=localPoint(point,b)
+    return p.x>=b.left && p.x<b.left+b.width && p.y>=b.top && p.y<b.top+b.height
   })
   if (i<0) return
   canvas.setPointerCapture(e.pointerId)
@@ -504,7 +516,7 @@ canvas.onpointermove = e => {
   if (!touches.has(e.pointerId)) return
   touches.set(e.pointerId,position(e))
   const {i,b,m,z,anchorX,anchorY} = gesture
-  const now = measure()
+  const now = localPoint(measure(),b)
   if (gesture.tap) {
     if (Math.hypot(now.x-m.x,now.y-m.y)<5*canvas.width/canvas.getBoundingClientRect().width) return
     gesture.tap = false

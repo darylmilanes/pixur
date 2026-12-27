@@ -59,3 +59,8 @@ canvas{touch-action:none;user-select:none;-webkit-touch-callout:none}
 #fonts button:nth-child(3){font:italic 15px Georgia,serif}
 #fonts button:nth-child(4){font-family:monospace}
 #editor:has(#textPanel:not([hidden])) #tools{height:36px}
+#layouts{display:grid;grid-template-columns:repeat(12,1fr);gap:5px}
+#layouts button{grid-column:span 4}
+#layouts button:nth-child(-n+4){grid-column:span 3}
+#layoutPanel button{padding:8px 0;font-size:12px}
+#editor:has(#layoutPanel:not([hidden])) #tools:has(#crop[hidden]){height:40px}
