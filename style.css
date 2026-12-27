@@ -75,3 +75,15 @@ canvas{touch-action:none;user-select:none;-webkit-touch-callout:none}
 #filtersPanel #amountRow{grid-template-columns:42px 1fr}
 #amountValue{font-size:13px;font-variant-numeric:tabular-nums}
 #editor:has(#filtersPanel:not([hidden])) #tools{height:40px}
+#exportPanel{text-align:left;padding:20px}
+#exportPanel h2{font-size:20px;margin:0}
+#exportPanel #dismiss{flex:none;width:34px;padding:3px;font-size:21px;border-radius:50%}
+#exportPanel>b{font-size:13px}
+#formats{margin:18px 0 14px}
+#sizes{margin:8px 0}
+#quality{min-width:0;width:100%}
+#percent{width:42px;text-align:right}
+#details,#shareNote{text-align:center;font-size:13px;margin:10px 0}
+#shareNote:empty{display:none}
+#exportPanel #share,#exportPanel #download{font-size:15px;padding:13px 0;border-radius:14px}
+#share{background:#e7defc;color:#5225bd}

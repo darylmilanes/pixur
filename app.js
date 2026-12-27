@@ -17,7 +17,7 @@ function ask(title, message, action) {
   $('#ok').onclick = () => { dialog.close(); action?.() }
   dialog.showModal()
 }
-$('#info').onclick = () => ask('pixur · v1.5','Choose 2–20 photos. Explore six creative templates in Layout. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Filters, tap a photo to adjust its colors or apply its settings to all photos. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then save your collage before leaving. Photos stay on this device. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
+$('#info').onclick = () => ask('pixur · v1.6','Choose 2–20 photos. Explore six creative templates in Layout. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Filters, tap a photo to adjust its colors or apply its settings to all photos. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then export your collage to download or share it. Photos stay on this device. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
 $('#cancel').onclick = () => dialog.close()
 dialog.onclick = e => { if (e.target === dialog) dialog.close() }
 $('#reset').onclick = () => ask('Start over?', 'This clears the current collage. Your original photos stay untouched.', () => {
@@ -59,7 +59,7 @@ options('#ratios',['1:1','4:5','9:16','3:2','16:9'],'4:5',v => {
   ratio = w/h
   arrange()
 })
-options('#formats',['JPEG','PNG'],'JPEG',v => format=v)
+
 let background = 'Solid', direction = 'Diagonal', ink = '#ffffff'
 const palette = {
   White:'#ffffff', Ink:'#191724', Cream:'#fff2d9', Rose:'#ffc6d4',
@@ -128,6 +128,9 @@ function renderText() {
   }
   pen.clearRect(0,0,w,h)
   bounds.clear()
+  drawLettering(pen,w,h,bounds)
+}
+function drawLettering(pen,w,h,hitBoxes) {
   const unit=Math.min(w,h)/100
   for (const item of Object.values(layers)) {
     const str=item.value.trim()
@@ -154,7 +157,7 @@ function renderText() {
     const step=size*1.3, height=step*lines.length
     const dx=width/2+3*unit, dy=height/2+2*unit
     const x=clamp(item.x*w,dx,w-dx), y=clamp(item.y*h,dy,h-dy)
-    bounds.set(item,{x,y,dx,dy})
+    hitBoxes?.set(item,{x,y,dx,dy})
     pen.textAlign='center'
     pen.textBaseline='middle'
     pen.fillStyle=item.color
@@ -638,25 +641,126 @@ $('#center').onclick = () => {
   refresh()
 }
 $('#done').onclick = () => { stopGesture(); select(-1) }
-$('#save').onclick = () => {
+// Render from the working photos at the requested size. Reuse the surface to
+// avoid allocating another full-size canvas on memory-constrained phones.
+function encodeCollage(width,height,mime,quality,complete) {
   stopGesture()
-  const restore=filtering ? selected : -1
-  selected=-1
-  draw()
-  const jpg = format==='JPEG'
-  if (bounds.size) ctx.drawImage(overlay,0,0)
-  canvas.toBlob(blob => {
-    if(!blob) return toast('Could not export. Try another format.')
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
-    link.download = 'pixur-'+Date.now()+(jpg?'.jpg':'.png')
-    document.body.append(link)
-    link.click()
-    link.remove()
-    setTimeout(()=>URL.revokeObjectURL(link.href),60000)
-  },jpg?'image/jpeg':'image/png',.94)
-  // toBlob snapshots synchronously. Keep the interactive photo surface clean.
-  selected=restore
-  if (bounds.size || restore>=0) draw()
+  const oldWidth=canvas.width, oldHeight=canvas.height, oldSelection=selected
+  try {
+    selected=-1
+    canvas.width=1
+    canvas.height=height
+    canvas.width=width
+    fillBackground()
+    frames.forEach((_,i)=>paint(i,true))
+    drawLettering(ctx,width,height)
+    canvas.toBlob(complete,mime,quality)
+  } finally {
+    // toBlob takes its snapshot before returning, even with an async callback.
+    canvas.width=1
+    canvas.height=oldHeight
+    canvas.width=oldWidth
+    selected=oldSelection
+    draw()
+  }
+}
+
+const exportPanel=$('#exportPanel'), quality=$('#quality')
+const download=$('#download'), share=$('#share'), details=$('#details')
+let edge=2400, generation=0, exportTimer, readyFile=null
+function invalidateExport() {
+  generation++
+  clearTimeout(exportTimer)
+  readyFile=null
+  download.disabled=true
+  share.hidden=true
+  $('#shareNote').textContent=''
+}
+function prepareExport() {
+  if (!exportPanel.open) return
+  invalidateExport()
+  const token=generation
+  const width=Math.round(edge*Math.min(1,ratio))
+  const height=Math.round(edge/Math.max(1,ratio))
+  const dimensions=width+' × '+height+' px'
+  const jpg=format==='JPEG'
+  const mime=jpg?'image/jpeg':'image/png'
+  const filename='pixur-'+Date.now()+(jpg?'.jpg':'.png')
+  details.textContent=dimensions+' · Preparing…'
+  const fail=()=>{
+    if(token===generation) details.textContent='Could not prepare this image. Try a smaller size or another format.'
+  }
+  function finish(blob) {
+    if(token!==generation || !exportPanel.open) return
+    if(!blob?.size || blob.type!==mime) return fail()
+    const size=blob.size<1000000 ? Math.ceil(blob.size/1000)+' KB' : (blob.size/1000000).toFixed(2)+' MB'
+    details.textContent=dimensions+' · '+size
+    readyFile={blob,filename}
+    download.disabled=false
+    try {
+      if (navigator.share && navigator.canShare) {
+        const file=new File([blob],filename,{type:mime})
+        if (navigator.canShare({files:[file]})) {
+          readyFile.file=file
+          share.disabled=false
+          share.hidden=false
+        }
+      }
+    } catch { /* Download remains available without file sharing. */ }
+    if (share.hidden) $('#shareNote').textContent='Download the image to share it from your device.'
+  }
+  exportTimer=setTimeout(()=>{
+    try { encodeCollage(width,height,mime,Number(quality.value)/100,finish) }
+    catch { fail() }
+  },180)
+}
+options('#formats',['JPEG','PNG'],'JPEG',v=>{
+  format=v
+  $('#jpegSettings').hidden=v!=='JPEG'
+  prepareExport()
+})
+options('#sizes',['1080 px','2400 px','3840 px'],'2400 px',v=>{
+  edge=parseInt(v,10)
+  prepareExport()
+})
+quality.oninput=()=>{
+  $('#percent').textContent=quality.value+'%'
+  prepareExport()
+}
+$('#save').onclick=()=>{
+  stopGesture()
+  exportPanel.showModal()
+  prepareExport()
+}
+$('#dismiss').onclick=()=>exportPanel.close()
+exportPanel.onclick=e=>{
+  if(e.target!==exportPanel) return
+  const r=exportPanel.getBoundingClientRect()
+  if(e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom) exportPanel.close()
+}
+exportPanel.onclose=()=>{ if(!exportPanel.open) invalidateExport() }
+download.onclick=()=>{
+  if (!readyFile) return
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(readyFile.blob)
+  link.download=readyFile.filename
+  exportPanel.append(link)
+  link.click()
+  link.remove()
+  setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+}
+share.onclick=async()=>{
+  const item=readyFile
+  if (!item?.file) return
+  share.disabled=true
+  try {
+    // Call directly from the tap to preserve browser user activation.
+    await navigator.share({files:[item.file]})
+  } catch(error) {
+    if (item===readyFile && error.name!=='AbortError')
+      $('#shareNote').textContent='Sharing failed. Download the image and share it from your device.'
+  } finally {
+    if(item===readyFile) share.disabled=false
+  }
 }
 if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>toast('Offline mode unavailable'))

@@ -25,7 +25,6 @@
 <div class="settings" id="layoutPanel">
 <div class="row" id="layouts"></div>
 <div class="row" id="ratios"></div>
-<div class="row" id="formats"></div>
 </div>
 <div class="settings" id="backgroundPanel" hidden>
 <div class="row" id="backgrounds"></div>
@@ -52,9 +51,19 @@
 <label id="amountRow"><span id="amountValue"></span><input type="range" id="amount" min="0" max="100" value="100" aria-label="Strength"></label>
 <div class="row"><button id="resetGrade">Reset photo</button><button id="copyGrade">Apply to all</button><button id="undoGrade" hidden>Undo all</button></div>
 </div>
-<button class="primary" id="save">↓ Save collage</button>
+<button class="primary" id="save">Export collage</button>
 </div></section>
 </main>
 <dialog><h2></h2><p></p><div class="row"><button id="cancel">Cancel</button><button id="ok" class="primary">OK</button></div></dialog>
+<dialog id="exportPanel" aria-labelledby="exportTitle">
+<div class="row"><h2 id="exportTitle">Export collage</h2><button id="dismiss" aria-label="Close export">×</button></div>
+<div class="row" id="formats"></div>
+<b>Longest edge</b>
+<div class="row" id="sizes"></div>
+<label id="jpegSettings">Quality <input id="quality" type="range" min="50" max="100" value="94"><b id="percent">94%</b></label>
+<p id="details" role="status"></p>
+<div class="row"><button class="primary" id="download" disabled>Download</button><button id="share" hidden>Share</button></div>
+<small id="shareNote"></small>
+</dialog>
 <output hidden></output>
 </body></html>
