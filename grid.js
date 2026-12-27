@@ -185,6 +185,9 @@ function adjustDivider(cells,base,divider,value){
   }
   return at
 }
+function dividerGeometry(d){
+  return bandGeometry(frames[d.group[0].i],canvas.width,canvas.height,gridSpacing(),diagonalAngle)
+}
 function placeHandle(button,d,at=d.at){
   const r=canvas.getBoundingClientRect(),view=stage.getBoundingClientRect()
   const mid=(d.lo+d.hi)/2
@@ -192,10 +195,11 @@ function placeHandle(button,d,at=d.at){
   const coord=(v,n)=>v+(0.5-v)*gap/n
   let x=coord(d.axis?mid:at,canvas.width),y=coord(d.axis?at:mid,canvas.height)
   if(diagonal(layout)&&!d.axis){
-    const t=cutAt(at)/2
-    x=t
-    y=layout===basicLayouts[3]?1-t:t
-    button.style.transform="translate(-50%,-50%) rotate("+(layout===basicLayouts[3]?-1:1)*Math.atan2(r.width,r.height)+"rad)"
+    const g=dividerGeometry(d),falling=layout===basicLayouts[3]
+    const t=cutAt(at,g)/(g.a+g.b)
+    x=(g.left+g.W*t)/canvas.width
+    y=(g.top+g.H*(falling?1-t:t))/canvas.height
+    button.style.transform="translate(-50%,-50%) rotate("+(falling?-1:1)*(Math.PI/2-g.radians)+"rad)"
   }
   button.style.left=r.left-view.left+x*r.width+'px'
   button.style.top=r.top-view.top+y*r.height+'px'
@@ -214,6 +218,7 @@ function requestDividers(){
         if(e.button!==0||dividerDrag||gesture||swapDrag) return
         handle.setPointerCapture(e.pointerId)
         dividerDrag={id:e.pointerId,handle,d,x:e.clientX,y:e.clientY,start:d.axis?e.clientY:e.clientX,base:frames.map(f=>f.slice())}
+        if(diagonal(layout)&&!d.axis) dividerDrag.geometry=dividerGeometry(d)
         handle.classList.add('moving')
       }
       handle.onpointermove=e=>{
@@ -224,7 +229,10 @@ function requestDividers(){
         let fraction=d.at+shift/(d.axis?rect.height:rect.width)
         if(diagonal(layout)&&!d.axis){
           const sign=layout===basicLayouts[3]?-1:1
-          fraction=fractionAt(cutAt(d.at)+(e.clientX-dividerDrag.x)/rect.width+sign*(e.clientY-dividerDrag.y)/rect.height)
+          const g=dividerDrag.geometry
+          const dx=(e.clientX-dividerDrag.x)*canvas.width/rect.width
+          const dy=(e.clientY-dividerDrag.y)*canvas.height/rect.height
+          fraction=fractionAt(cutAt(d.at,g)+g.nx*dx+sign*g.ny*dy,g)
         }
         const at=adjustDivider(frames,base,d,fraction)
         placeHandle(handle,d,at)

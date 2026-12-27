@@ -100,32 +100,63 @@ function basicGrid(name,count) {
 function diagonal(name) {
   return name===basicLayouts[2]||name===basicLayouts[3]
 }
-// Invert the area below x+y=t in a unit square. Equal frame widths
-// therefore give the corner photos the same visible area as middle photos.
-function cutAt(fraction) {
-  const t=clamp(fraction,0,1)
-  return t<=.5?Math.sqrt(2*t):2-Math.sqrt(2*(1-t))
+// Project the slide onto the divider normal. A cut is measured in projected
+// pixels, while saved frame positions are fractions of the visible area.
+let diagonalAngle=null
+function cutAt(fraction,{a,b}) {
+  const p=clamp(fraction,0,1),q=Math.min(p,1-p)
+  const small=Math.min(a,b),large=Math.max(a,b)
+  const distance=q<=small/(2*large)?Math.sqrt(2*q*a*b):q*large+small/2
+  return p<=.5?distance:a+b-distance
 }
-function fractionAt(cut) {
-  const t=clamp(cut,0,2)
-  return t<=1?t*t/2:1-(2-t)**2/2
+function fractionAt(cut,{a,b}) {
+  const total=a+b,d=Math.max(0,Math.min(cut,total-cut))
+  const small=Math.min(a,b),large=Math.max(a,b)
+  const fraction=d<=small?d*d/(2*a*b):(d-small/2)/large
+  return cut<=total/2?fraction:1-fraction
+}
+function bandGeometry(frame,width,height,spacing,angle) {
+  const [,y,,h]=frame
+  const W=width-2*spacing,H=height*h-2*spacing
+  const radians=angle===null?Math.atan2(H,W):angle*Math.PI/180
+  const nx=Math.sin(radians),ny=Math.cos(radians)
+  return {W,H,a:W*nx,b:H*ny,nx,ny,radians,left:spacing,top:height*y+spacing}
+}
+function diagonalSpacing(cells,width,height,requested) {
+  // Use a common safe gap so narrow bands survive even near the angle limits.
+  let spacing=requested
+  for(const frame of cells) {
+    const [at,,span,h]=frame
+    const m=Math.min(width,height*h)
+    if(diagonalAngle===null) {
+      const g={a:1,b:1}
+      spacing=Math.min(spacing,m*(cutAt(at+span,g)-cutAt(at,g))*.26)
+    } else {
+      spacing=Math.min(spacing,m*.1)
+      const g=bandGeometry(frame,width,height,spacing,diagonalAngle)
+      spacing=Math.min(spacing,(cutAt(at+span,g)-cutAt(at,g))*.55)
+    }
+  }
+  return spacing
 }
 function diagonalBox(frame,width,height,spacing,falling) {
-  const [start,y,span,h]=frame
-  const a=cutAt(start),b=cutAt(start+span)
-  const gap=Math.min(spacing,Math.min(width,height*h)*(b-a)*.26)
-  const W=width-2*gap,H=height*h-2*gap
-  const inset=gap*Math.hypot(1/W,1/H)/2
-  const lo=a>1e-6?a+inset:0,hi=b<2-1e-6?b-inset:2
-  const corners=[[Math.min(lo,1),Math.max(0,lo-1)]]
-  if(lo<1&&hi>1) corners.push([1,0])
-  corners.push([Math.min(hi,1),Math.max(0,hi-1)],[Math.max(0,hi-1),Math.min(hi,1)])
-  if(lo<1&&hi>1) corners.push([0,1])
-  corners.push([Math.max(0,lo-1),Math.min(lo,1)])
-  const polygon=corners.map(([u,v])=>[gap+W*u,height*y+gap+H*(falling?1-v:v)])
+  const [start,,span]=frame
+  const g=bandGeometry(frame,width,height,spacing,diagonalAngle)
+  const {a,b,W,H}=g
+  const lo=start>1e-8?cutAt(start,g)+spacing/2:0
+  const hi=start+span<1-1e-8?cutAt(start+span,g)-spacing/2:a+b
+  // Intersections on the two chains of edges from the origin to (1,1).
+  const top=t=>[Math.min(t/a,1),Math.max(0,(t-a)/b)]
+  const bottom=t=>[Math.max(0,(t-b)/a),Math.min(t/b,1)]
+  const corners=[top(lo)]
+  if(lo<a&&hi>a) corners.push([1,0])
+  corners.push(top(hi),bottom(hi))
+  if(lo<b&&hi>b) corners.push([0,1])
+  corners.push(bottom(lo))
+  const polygon=corners.map(([u,v])=>[g.left+W*u,g.top+H*(falling?1-v:v)])
   const xs=polygon.map(p=>p[0]),ys=polygon.map(p=>p[1])
-  const left=Math.min(...xs),top=Math.min(...ys)
-  return {left,top,width:Math.max(...xs)-left,height:Math.max(...ys)-top,polygon}
+  const left=Math.min(...xs),topEdge=Math.min(...ys)
+  return {left,top:topEdge,width:Math.max(...xs)-left,height:Math.max(...ys)-topEdge,polygon}
 }
 function traceBand(c,points,radius) {
   const n=points.length

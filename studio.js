@@ -208,7 +208,7 @@ stars()
 // History references original canvases. Only edit metadata is copied.
 let timeline=[], cursor=-1, restoring=false, lastEdit=0
 function sceneState(){
-  return {frames,layout,ratio,slides,vertical,background,direction,solid,blend,ink,customFrames,
+  return {frames,layout,diagonalAngle,ratio,slides,vertical,background,direction,solid,blend,ink,customFrames,
     transforms,order,stickers,layers,quality:quality.value,format,edge,
     gap:$('#gap').value,border:$('#border').value,corners:$('#corners').value}
 }

@@ -137,3 +137,13 @@ body #editor #workArea #tools{
   #crop button{font-size:12px;padding:0 6px}
   #crop label{font-size:11px;gap:1px}
 }
+
+#editor #layoutPanel #angleRow{grid-column:1/-1;grid-row:2;display:flex;align-items:center;gap:8px}
+#angleRow #slope{width:0;min-width:0;flex:1;height:40px;touch-action:pan-y}
+#slopeValue{font-size:13px;min-width:32px;text-align:right;font-variant-numeric:tabular-nums}
+#editor #angleRow #autoSlope{min-width:54px}
+#layoutPanel:has(#angleRow:not([hidden])) :is(#orientationPick,#ratiosPick){grid-row:3}
+#layoutPanel:has(#angleRow:not([hidden])) #pageTools{grid-row:4}
+@media(orientation:landscape) and (max-width:990px){
+  #editor #layoutPanel:has(#angleRow:not([hidden])) :is(#orientationPick,#ratiosPick,#pageTools){grid-area:auto}
+}

@@ -138,3 +138,32 @@ window.addEventListener('resize',closeChoices)
 document.addEventListener('scroll',e=>{if(e.target!==choices)closeChoices()},true)
 new MutationObserver(syncPickers).observe($('#pages'),{childList:true})
 stars()
+
+function syncAngle(){
+  const visible=diagonal(layout)
+  $('#angleRow').hidden=!visible
+  if(!visible) return
+  const auto=diagonalAngle===null
+  let value=diagonalAngle
+  if(auto){
+    const spacing=gridSpacing()
+    value=Math.atan2(canvas.height-2*spacing,canvas.width-2*spacing)*180/Math.PI
+  }
+  $('#slope').value=Math.round(value)
+  $('#slopeValue').textContent=Math.round(value)+'°'
+  $('#slope').setAttribute('aria-valuetext',Math.round(value)+' degrees'+(auto?' automatic':''))
+  $('#autoSlope').classList.toggle('active',auto)
+  $('#autoSlope').setAttribute('aria-pressed',auto)
+}
+let slopePaint
+$('#slope').oninput=e=>{
+  diagonalAngle=Number(e.target.value)
+  syncAngle()
+  cancelAnimationFrame(slopePaint)
+  slopePaint=requestAnimationFrame(draw)
+}
+$('#autoSlope').onclick=()=>{
+  diagonalAngle=null
+  draw()
+  queueSave()
+}

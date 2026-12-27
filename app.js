@@ -41,7 +41,7 @@ function ask(title, message, action, confirmLabel='Confirm') {
   $('#ok').onclick = () => { dialog.close(); action?.() }
   dialog.showModal()
 }
-$('#info').onclick = () => ask('pixur · v2.3','Choose 2–20 photos. In Layout, use + to add up to 10 slides. Smart connects photos across slides. Swipe in Preview. Choose orientation for the slide shape or slide flow for the swipe direction. In Layout, drag the white handles to resize neighboring cells. Hold a photo and drag it onto another to swap. Tap a photo to replace or remove it. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Filters, tap a photo to adjust its colors or apply its settings to all photos. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then export your collage to save or share it. Projects save automatically in this browser. Tap the project name to save now. Clearing site data removes projects. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
+$('#info').onclick = () => ask('pixur · v2.3.1','Choose 2–20 photos. In Layout, use + to add up to 10 slides. Smart connects photos across slides. Swipe in Preview. Choose orientation for the slide shape or slide flow for the swipe direction. For diagonal layouts, set Angle or tap Auto for a corner-to-corner slope. In Layout, drag the white handles to resize neighboring cells. Hold a photo and drag it onto another to swap. Tap a photo to replace or remove it. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Filters, tap a photo to adjust its colors or apply its settings to all photos. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then export your collage to save or share it. Projects save automatically in this browser. Tap the project name to save now. Clearing site data removes projects. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
 $('#cancel').onclick = () => dialog.close()
 dialog.onclick = e => { if (e.target === dialog) dialog.close() }
 function options(id, values, initial, change) {
@@ -653,15 +653,12 @@ function edit(photo) {
   if (!edits.has(photo)) edits.set(photo,{x:.5,y:.5,z:1})
   return edits.get(photo)
 }
+function gridSpacing(){
+  return diagonalSpacing(frames,canvas.width,canvas.height,Number($('#gap').value)*Math.min(canvas.width,canvas.height)/500)
+}
 function box(i) {
   const [x,y,w,h] = frames[i]
-  if(diagonal(layout)) {
-    // Use a common inset even when a single band is much narrower.
-    const spacing=Number($('#gap').value)*Math.min(canvas.width,canvas.height)/500
-    const limit=Math.min(...frames.map(([at,,span,height])=>
-      Math.min(canvas.width,canvas.height*height)*(cutAt(at+span)-cutAt(at))*.26))
-    return diagonalBox(frames[i],canvas.width,canvas.height,Math.min(limit,spacing),layout===basicLayouts[3])
-  }
+  if(diagonal(layout)) return diagonalBox(frames[i],canvas.width,canvas.height,gridSpacing(),layout===basicLayouts[3])
   const gap = Math.min(Math.floor(Math.min(w*canvas.width,h*canvas.height)*.45),Math.round(Number($('#gap').value)*Math.min(canvas.width,canvas.height)/500))
   const left = Math.round(x*(canvas.width-gap))+gap
   const top = Math.round(y*(canvas.height-gap))+gap
@@ -731,6 +728,7 @@ function paint(i,full=false,preview=false) {
   ctx.restore()
 }
 function controls() {
+  syncAngle()
   requestDividers()
   $('#deletePhoto').disabled=photos.length<2
   $('#crop').hidden = filtering || arranging || selected<0

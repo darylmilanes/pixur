@@ -140,6 +140,7 @@ function applySettings(record) {
   slides=record?.slides??1
   updateSlides()
   layout=record?.layout??'Smart'
+  diagonalAngle=record?.diagonalAngle??null
   resetArrange()
   transforms=record?.transforms??[]
   order=record?.order??[]
