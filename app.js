@@ -1,4 +1,25 @@
 'use strict'
+// Every action glyph shares the same rounded 24-unit stroke grid.
+const paths={
+  down:'M6 9l6 6 6-6',left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',
+  plus:'M5 12h14M12 5v14',minus:'M5 12h14',close:'M6 6l12 12M6 18 18 6',
+  star:'M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.4L12 17.7l-5.8 3.1 1.1-6.4-4.7-4.6 6.5-.9Z',
+  flipX:'M12 3v18M8 6v12H2ZM16 6v12h6Z',flipY:'M3 12h18M6 8h12L6 2ZM6 16h12l-12 6Z',
+  rotate:'M21 4v6h-6m6 0a9 9 0 1 0-2 8',
+  check:'M4 12l5 5L20 6',more:'M5 12h.2M12 12h.2M19 12h.2',
+  export:'M12 15V3m-5 5 5-5 5 5M5 12H3v9h18v-9h-2',
+  view:'M2 12Q12-3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0'
+}
+function glyph(name){
+  const icon=document.createElementNS('http://www.w3.org/2000/svg','svg')
+  icon.setAttribute('viewBox','0 0 24 24')
+  icon.setAttribute('aria-hidden','true')
+  const path=document.createElementNS(icon.namespaceURI,'path')
+  path.setAttribute('d',paths[name])
+  icon.append(path)
+  return icon
+}
+'use strict'
 const $ = s => document.querySelector(s)
 let canvas = $('#art'), ctx = canvas.getContext('2d')
 const picker = $('#files'), dialog = $('dialog')
@@ -18,7 +39,7 @@ function ask(title, message, action, confirmLabel='Confirm') {
   $('#ok').onclick = () => { dialog.close(); action?.() }
   dialog.showModal()
 }
-$('#info').onclick = () => ask('pixur · v2.0','Choose 2–20 photos. In Layout, use + to add up to 10 slides. Smart connects photos across slides. Preview to swipe. Export one slide or download the ZIP. Swipe the tool tabs for Arrange and Stickers. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Filters, tap a photo to adjust its colors or apply its settings to all photos. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then export your collage to download or share it. Projects save automatically in this browser. Tap the project name to save now. Clearing site data removes projects. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
+$('#info').onclick = () => ask('pixur · v2.1','Choose 2–20 photos. In Layout, use + to add up to 10 slides. Smart connects photos across slides. Swipe in Preview. Choose orientation for the slide shape or slide flow for the swipe direction. Use the tool dropdown to arrange frames or add stickers. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Filters, tap a photo to adjust its colors or apply its settings to all photos. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then export your collage to save or share it. Projects save automatically in this browser. Tap the project name to save now. Clearing site data removes projects. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
 $('#cancel').onclick = () => dialog.close()
 dialog.onclick = e => { if (e.target === dialog) dialog.close() }
 function options(id, values, initial, change) {
@@ -39,6 +60,8 @@ function options(id, values, initial, change) {
   row.querySelector('.active').click()
 }
 let customFrames=false,order=[],transforms=[],stickers=[],arranging=false,decorating=false
+let vertical=false
+function sceneAspect(){return vertical?ratio/slides:ratio*slides}
 let slides=1, currentSlide=0, zipJob=0
 function updateSlides() {
   $('#pages').textContent=slides===1?'1 slide':slides+' slides'
@@ -56,9 +79,10 @@ function changeSlides(delta) {
 $('#more').onclick=()=>changeSlides(1)
 $('#fewer').onclick=()=>changeSlides(-1)
 function resizeScene() {
-  const aspect=ratio*slides
+  const aspect=sceneAspect()
   canvas.width=Math.round(2400*Math.min(1,aspect))
   canvas.height=Math.round(2400/Math.max(1,aspect))
+  if(typeof syncPickers==="function") queueMicrotask(syncPickers)
   if(typeof fitPanorama==="function") fitPanorama()
 }
 function slideGuides() {
@@ -71,7 +95,11 @@ function slideGuides() {
   pen.setLineDash([9,6])
   for(let i=1;i<slides;i++){
     const x=overlay.width*i/slides
-    pen.beginPath();pen.moveTo(x,0);pen.lineTo(x,overlay.height);pen.stroke()
+    const y=overlay.height*i/slides
+    pen.beginPath()
+    if(vertical){pen.moveTo(0,y);pen.lineTo(overlay.width,y)}
+    else {pen.moveTo(x,0);pen.lineTo(x,overlay.height)}
+    pen.stroke()
   }
   pen.restore()
 }
@@ -81,29 +109,31 @@ function renderTile(output,width,height,index) {
   output.width=width
   output.height=height
   try {
-    canvas={width:width*slides,height}
+    canvas={width:vertical?width:width*slides,height:vertical?height*slides:height}
     ctx=output.getContext('2d')
     ctx.save()
-    ctx.translate(-index*width,0)
+    ctx.translate(vertical?0:-index*width,vertical?-index*height:0)
     selected=-1
     fillBackground()
     for(const i of drawOrder()) {
       const b=box(i)
       const margin=Math.hypot(b.width,b.height)
-      if(b.left+margin*2>=index*width && b.left-margin<=(index+1)*width) paint(i,true)
+      const pos=vertical?b.top:b.left,span=vertical?height:width
+      if(pos+margin*2>=index*span && pos-margin<=(index+1)*span) paint(i,true)
     }
-    drawLettering(ctx,width*slides,height)
+    drawLettering(ctx,canvas.width,canvas.height)
     ctx.restore()
   } finally {canvas=previous;ctx=context;selected=selection}
 }
 function drawOrder(){ return order.length===frames.length ? order : frames.map((_,i)=>i) }
 const viewer=$('#viewer'), strip=$('#strip')
 function pageLabel(){
-  $('#pageIndex').textContent=(Math.round(strip.scrollLeft/Math.max(1,strip.clientWidth))+1)+' / '+slides
+  $('#pageIndex').textContent=(Math.round(vertical?strip.scrollTop/Math.max(1,strip.clientHeight):strip.scrollLeft/Math.max(1,strip.clientWidth))+1)+' / '+slides
 }
 strip.onscroll=pageLabel
 $('#preview').onclick=()=>{
   stopGesture()
+  strip.classList.toggle('vertical',vertical)
   strip.replaceChildren()
   for(let i=0;i<slides;i++) {
     const image=document.createElement('canvas')
@@ -111,11 +141,11 @@ $('#preview').onclick=()=>{
     strip.append(image)
   }
   viewer.showModal()
-  strip.scrollLeft=0
+  strip.scrollTop=strip.scrollLeft=0
   pageLabel()
 }
-$('#prev').onclick=()=>strip.scrollBy({left:-strip.clientWidth,behavior:'smooth'})
-$('#next').onclick=()=>strip.scrollBy({left:strip.clientWidth,behavior:'smooth'})
+$('#prev').onclick=()=>strip.scrollBy({left:vertical?0:-strip.clientWidth,top:vertical?-strip.clientHeight:0,behavior:'smooth'})
+$('#next').onclick=()=>strip.scrollBy({left:vertical?0:strip.clientWidth,top:vertical?strip.clientHeight:0,behavior:'smooth'})
 $('#closeView').onclick=()=>viewer.close()
 viewer.onclose=()=>strip.replaceChildren()
 $('#backSlide').onclick=()=>{currentSlide=(currentSlide+slides-1)%slides;prepareExport()}
@@ -148,6 +178,8 @@ $('#zipSlides').onclick=async()=>{
     const archive=await pack(entries)
     if(job!==zipJob) return
     readyFile={blob:archive,filename:'pixur-slides.zip'}
+    offerPhotos(entries)
+    download.hidden=false
     download.disabled=false
     download.textContent='Save ZIP'
     details.textContent=slides+' slides · '+(archive.size/1e6).toFixed(2)+' MB'
@@ -447,10 +479,10 @@ for (const id of ['#gap','#border','#corners']) {
 let backdrop
 function blurredPhoto() {
   const p=photos[0]
-  if (backdrop?.photo===p && backdrop.ratio===ratio*slides) return backdrop.image
+  if (backdrop?.photo===p && backdrop.ratio===sceneAspect()) return backdrop.image
   const image=document.createElement('canvas')
-  image.width=Math.round(20*Math.min(1,ratio*slides))
-  image.height=Math.max(2,Math.round(20/Math.max(1,ratio*slides)))
+  image.width=Math.round(20*Math.min(1,sceneAspect()))
+  image.height=Math.max(2,Math.round(20/Math.max(1,sceneAspect())))
   const c=image.getContext('2d'), w=image.width, h=image.height
   const scale=Math.max(w/p.width,h/p.height)
   c.fillStyle='#fff'
@@ -467,7 +499,7 @@ function blurredPhoto() {
     }
   }
   c.putImageData(pixels,0,0)
-  backdrop={photo:p,ratio:ratio*slides,image}
+  backdrop={photo:p,ratio:sceneAspect(),image}
   return image
 }
 function fillBackground() {
@@ -570,15 +602,15 @@ function arrange() {
   stars()
   const n = photos.length
   resizeScene()
-  const aspect=ratio*slides
+  const aspect=sceneAspect()
   if (slides>1 && layout==='Smart') {
     // Offset internal seams in alternating rows to carry images across swipes.
-    const rows=Math.min(4,Math.max(1,Math.round(Math.sqrt(n/aspect))))
+    const rows=Math.min(n,4,Math.max(1,Math.round(Math.sqrt(vertical?n*aspect:n/aspect))))
     frames=[]
     for(let r=0;r<rows;r++) {
       const count=Math.floor(n/rows)+(r<n%rows?1:0)
       const edge=i=>i===0||i===count?i/count:(i+(r%2?-.21:.21))/count
-      for(let k=0;k<count;k++) frames.push([edge(k),r/rows,edge(k+1)-edge(k),1/rows])
+      for(let k=0;k<count;k++) frames.push(vertical?[r/rows,edge(k),1/rows,edge(k+1)-edge(k)]:[edge(k),r/rows,edge(k+1)-edge(k),1/rows])
     }
     draw()
     return
@@ -842,7 +874,8 @@ function invalidateExport() {
   generation++
   zipJob++
   $('#zipSlides').disabled=false
-  download.textContent='Download'
+  download.hidden=true
+  clearImages()
   $('#slideNumber').textContent='Slide '+(currentSlide+1)+' of '+slides
   clearTimeout(exportTimer)
   readyFile=null
@@ -870,18 +903,7 @@ function prepareExport() {
     const size=blob.size<1000000 ? Math.ceil(blob.size/1000)+' KB' : (blob.size/1000000).toFixed(2)+' MB'
     details.textContent=dimensions+' · '+size
     readyFile={blob,filename}
-    download.disabled=false
-    try {
-      if (navigator.share && navigator.canShare) {
-        const file=new File([blob],filename,{type:mime})
-        if (navigator.canShare({files:[file]})) {
-          readyFile.file=file
-          share.disabled=false
-          share.hidden=false
-        }
-      }
-    } catch { /* Download remains available without file sharing. */ }
-    if (share.hidden) $('#shareNote').textContent='Download the image to share it from your device.'
+    offerPhotos([[filename,blob]])
   }
   exportTimer=setTimeout(()=>{
     try { encodeCollage(width,height,mime,Number(quality.value)/100,finish) }
@@ -914,21 +936,60 @@ exportPanel.onclick=e=>{
 }
 exportPanel.onclose=()=>{ if(!exportPanel.open) invalidateExport() }
 download.onclick=()=>{
-  if (!readyFile) return
+  if (readyFile?.blob.type!=="application/zip") return
   saveBlob(readyFile.blob,readyFile.filename,exportPanel)
 }
 share.onclick=async()=>{
   const item=readyFile
-  if (!item?.file) return
+  if (!item?.files) return
   share.disabled=true
   try {
     // Call directly from the tap to preserve browser user activation.
-    await navigator.share({files:[item.file]})
+    await navigator.share({files:item.files})
   } catch(error) {
     if (item===readyFile && error.name!=='AbortError')
-      $('#shareNote').textContent='Sharing failed. Download the image and share it from your device.'
+      showImages(item.files)
   } finally {
     if(item===readyFile) share.disabled=false
   }
 }
+// Keep image files out of the download path. Only explicit ZIP actions use it.
+const previewURLs=[]
+function clearImages(){
+  const host=$('#imageFallback')
+  host.hidden=true
+  host.replaceChildren()
+  for(const url of previewURLs.splice(0)) URL.revokeObjectURL(url)
+}
+function showImages(blobs) {
+  clearImages()
+  const host=$('#imageFallback')
+  for(const blob of blobs){
+    const img=document.createElement('img')
+    img.alt='Pixur export '+(previewURLs.length+1)
+    img.loading='lazy'
+    img.src=URL.createObjectURL(blob)
+    previewURLs.push(img.src)
+    host.append(img)
+  }
+  host.hidden=false
+  $('#shareNote').textContent='Press and hold an image for device options. If your gallery is unavailable, try opening Pixur in Safari or Chrome.'
+}
+function offerPhotos(entries) {
+  const android=/Android/i.test(navigator.userAgent)
+  const apple=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
+  try {
+    const files=entries.map(([name,blob])=>new File([blob],name,{type:blob.type}))
+    if(navigator.share && navigator.canShare?.({files})){
+      readyFile.files=files
+      share.disabled=false
+      share.hidden=false
+      share.textContent=apple?'Save to Photos':android?'Share to Gallery':'Share image'+(files.length>1?'s':'')
+      $('#shareNote').textContent=apple?'Choose Save Image in the share sheet.':android?'Choose Photos or a gallery app if available.':'Choose a destination in the share sheet.'
+      return
+    }
+  } catch {}
+  showImages(entries.map(entry=>entry[1]))
+}
+
 if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>toast('Offline mode unavailable'))

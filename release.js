@@ -104,13 +104,16 @@ const stage=$('#stage'),pan=$('#pan')
 function fitPanorama(){
   const w=stage.clientWidth,h=stage.clientHeight
   if(!w||!h) return
-  const span=Math.min((w-16)*slides,(h-16)*canvas.width/canvas.height)
-  const wider=slides>1 && span>w
-  $('#panTools').hidden=!wider
+  const aspect=canvas.width/canvas.height
+  const span=vertical?Math.min((h-16)*slides,(w-16)/aspect):Math.min((w-16)*slides,(h-16)*aspect)
+  const available=vertical?h:w
+  const expanded=slides>1 && span>available
+  $('#panTools').hidden=!expanded
   $('#overview').textContent=fitAll?'Enlarge':'Fit all'
-  stage.classList.toggle('wide',wider&&!fitAll)
+  stage.classList.toggle('wide',expanded&&!fitAll)
+  stage.classList.toggle('tall',vertical)
   stage.style.setProperty('--strip',span+'px')
-  stage.style.setProperty('--offset',-(span-w)*Number(pan.value)/1000+'px')
+  stage.style.setProperty('--offset',-(span-available)*Number(pan.value)/1000+'px')
   pan.disabled=fitAll
 }
 pan.oninput=fitPanorama

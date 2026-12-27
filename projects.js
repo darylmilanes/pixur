@@ -70,8 +70,8 @@ function beginProject() {
 }
 function thumbnail() {
   const thumb=document.createElement('canvas')
-  thumb.width=Math.round(200*Math.min(1,ratio*slides))
-  thumb.height=Math.round(200/Math.max(1,ratio*slides))
+  thumb.width=Math.round(200*Math.min(1,sceneAspect()))
+  thumb.height=Math.round(200/Math.max(1,sceneAspect()))
   const c=thumb.getContext('2d')
   const old=selected
   if (old>=0) { selected=-1; paint(old) }
@@ -136,6 +136,7 @@ function chooseOption(id,value) {
 }
 function applySettings(record) {
   // Update controls before attaching photos, avoiding intermediate renders.
+  vertical=record?.vertical===true
   slides=record?.slides??1
   updateSlides()
   layout=record?.layout??'Smart'
@@ -249,7 +250,8 @@ async function gallery() {
       remove.onclick=()=>ask('Delete project?','“'+record.name+'” and its saved photos will be removed from Pixur. Your camera roll is unchanged.',()=>manage(record,true),'Delete')
       const copy=element('button','Copy')
       copy.onclick=()=>duplicate(record)
-      const more=element('button','•••')
+      const more=element('button')
+      if(document.createElementNS) more.append(glyph('more'))
       more.setAttribute('aria-label','Manage '+record.name)
       more.onclick=()=>{
         $('#projectTitle').textContent=record.name

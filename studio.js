@@ -56,7 +56,7 @@ for(const [key,axis] of [['frameW',0],['frameH',1]]) {
 }
 $('#turn').oninput=e=>{transformAt(selected).turn=Number(e.target.value);redrawStudio(true)}
 function snap(value,axis) {
-  const count=axis===0?slides:1
+  const count=axis===(vertical?1:0)?slides:1
   const nearest=Math.round(value*count*2)/(count*2)
   if (Math.abs(value-nearest)*count<.018) {
     guides.push([axis,nearest])
@@ -243,7 +243,10 @@ $('#setRatio').onclick=()=>{
 let favorites=[]
 try { favorites=JSON.parse(localStorage.getItem('pixur-stars')||'[]') } catch {}
 function stars(){
-  $('#favorite').textContent=favorites.includes(layout)?'★ Favorite':'☆ Favorite'
+  const favorite=$('#favorite')
+  favorite.textContent='Favorite'
+  favorite.classList.toggle('pinned',favorites.includes(layout))
+  if(typeof document.createElementNS==='function')favorite.prepend(glyph('star'))
   for(const b of $('#layouts').children) b.classList.toggle('starred',favorites.includes(b.textContent))
 }
 $('#favorite').onclick=()=>{
@@ -256,7 +259,7 @@ stars()
 // History references original canvases. Only edit metadata is copied.
 let timeline=[], cursor=-1, restoring=false, lastEdit=0
 function sceneState(){
-  return {frames,layout,ratio,slides,background,direction,solid,blend,ink,customFrames,
+  return {frames,layout,ratio,slides,vertical,background,direction,solid,blend,ink,customFrames,
     transforms,order,stickers,layers,quality:quality.value,format,edge,
     gap:$('#gap').value,border:$('#border').value,corners:$('#corners').value}
 }

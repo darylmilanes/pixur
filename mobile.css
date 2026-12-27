@@ -1,0 +1,112 @@
+/* Pixur 2.1. Keep all editor controls inside a stable viewport. */
+button:focus,button:focus-visible,dialog:focus,dialog:focus-visible{outline:none!important;box-shadow:none!important}
+button{appearance:none;-webkit-appearance:none;-webkit-tap-highlight-color:transparent}
+button svg{width:19px;height:19px;flex:0 0 19px}
+button svg:not(:only-child){margin-right:5px}
+#menu button,#menu #info{display:flex;width:100%;height:auto;min-height:50px;align-items:center;justify-content:flex-start;gap:14px;white-space:normal;text-align:left;line-height:1.4;font-size:15px;padding:10px 0}
+#menu button svg{width:21px;height:21px;flex:0 0 21px;margin:0}
+#menu{padding-left:max(24px,env(safe-area-inset-left));padding-right:max(24px,env(safe-area-inset-right))}
+#menu strong{margin-bottom:20px}
+#menu[open]{overflow:auto}
+#cards .resume{min-width:0}
+header .bar{display:none}
+body:has(#editor:not([hidden])){
+  --usable:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  --head:max(46px,calc(var(--usable)*.1));
+  --area:calc(var(--usable) - var(--head));
+  height:100dvh;padding-bottom:env(safe-area-inset-bottom);overflow:hidden
+}
+body:has(#editor:not([hidden])) header{height:var(--head);gap:0}
+body:has(#editor:not([hidden])) header :is(strong,header>small){display:none}
+body:has(#editor:not([hidden])) header .bar{display:flex;flex:1;min-width:0;gap:0}
+header #sync{min-width:0;max-width:none;flex:1;white-space:nowrap}
+header #count{font-size:13px}
+header #status{font-size:10px}
+header #add{color:var(--accent)}
+#editor{height:var(--area);display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,2fr) minmax(0,1fr);gap:0}
+#workArea{grid-area:auto;position:relative;min-height:0;height:100%;display:flex;flex-direction:column}
+#editor #stage{height:auto;min-height:0;flex:1;width:100%;padding:6px}
+#stage.wide.tall canvas{width:auto;height:var(--strip);left:50%;top:var(--offset);transform:translateX(-50%)}
+#panTools{height:35px;flex-shrink:0}
+#panTools button{min-height:34px}
+#editor #tools,#editor:has(.settings:not([hidden])) #tools{height:auto;flex:none;width:100%;margin:0 auto;min-height:0}
+#hint{margin:2px 0;font-size:11px;line-height:1.3;min-height:16px}
+#crop:not([hidden]){height:42px}
+#tools:has(#crop:not([hidden])) #hint{display:none}
+#editor .panel{min-width:0;min-height:0;width:100%;height:100%;display:grid;grid-area:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:6px;padding:4px 0 6px}
+#actions{display:grid;grid-template-columns:minmax(0,1.28fr) 1fr 1fr;gap:6px}
+#actions button,#editor .settings button{min-height:40px;padding:6px;font-size:12px;border-radius:13px}
+#actions #save,#actions #preview{white-space:nowrap;font-weight:650}
+#actions #preview{background:#ebe6fa;color:#5532ae}
+#editor .settings{min-height:0;align-content:start;gap:6px;overflow:auto;overscroll-behavior:contain;padding-bottom:6px;scrollbar-width:thin;animation:none}
+#editor .settings>*{min-width:0}
+#layoutPanel,#backgroundPanel,#textPanel,#filtersPanel{grid-template-columns:repeat(2,minmax(0,1fr))}
+#layoutPanel>#pageTools,#backgroundPanel :is(.swatches,small),#textPanel>:is(.row,.swatches,label),#filtersPanel>:is(.row,label){grid-column:1/-1}
+#layoutPanel>#customRatio,#layoutPanel>#favorite{display:none}
+#layoutPanel>.row:has(#favorite){display:contents}
+#layoutPanel #favorite.pinned svg{fill:currentColor;color:#af6d09}
+#pageTools #axisPick{flex:1;min-width:0}
+#pageTools button:not(.picker){max-width:42px}
+#pageTools b{min-width:0}
+#pageTools>#pages{min-width:62px}
+#editor #symbols button{font-size:18px}
+#editor #adjustments,#editor .choiceSource{display:none!important}
+#editor .settings .picker,#actions .picker{display:grid;grid-template-columns:minmax(0,1fr) 16px;grid-template-rows:13px 17px;align-items:center;align-content:center;column-gap:4px;text-align:left;min-width:0;background:#eeecf3;padding:6px 10px;gap:0 4px}
+.picker small{margin:0;font-size:10px;font-weight:500;line-height:1.2}
+.picker b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.picker svg{grid-area:1/2/3/3;width:16px;height:16px;color:#6b48bb}
+#actions #tabsPick{color:#4b268f;background:#e9defc}
+#choices{position:fixed;z-index:30;overflow-y:auto;overscroll-behavior:contain;border-radius:18px;padding:6px;background:#fff;box-shadow:0 8px 44px #23123b30,0 1px 4px #21132b18}
+#choices button{display:flex;align-items:center;text-align:left;width:100%;background:transparent;min-height:44px;padding:8px 12px;font-size:14px}
+#choices .current{color:#6237da;background:#f1ebff}
+#choices .current svg:last-child{margin-left:auto}
+#choices button:active{background:#efe9fa}
+#slideExport #zipSlides{margin-bottom:0}
+#exportPanel #share{background:#6535d9;color:white}
+#exportPanel #download{background:#ede9f7;color:#5435a5}
+#imageFallback{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}
+#imageFallback img{width:100%;flex:none;max-height:35dvh;object-fit:contain;scroll-snap-align:start;-webkit-touch-callout:default}
+#strip.vertical{height:68dvh;flex-direction:column;overflow-x:hidden;overflow-y:auto;scroll-snap-type:y mandatory}
+#strip.vertical canvas{flex:0 0 100%;height:100%;width:100%;touch-action:pan-y;min-height:100%}
+#ratioDialog input{font-size:16px}
+@media(max-width:370px){
+  #actions #preview svg,#actions #save svg{display:none}
+  #actions button,#editor .settings button{font-size:11px}
+  #actions .picker b,.picker b{font-size:12px}
+  header button,header .row button{min-width:39px}
+}
+@media(orientation:landscape) and (min-width:540px),(min-width:900px){
+  body:has(#editor:not([hidden])) :is(header,main){max-width:none}
+  #editor{grid-template-columns:2fr 1fr;grid-template-rows:minmax(0,1fr);align-items:stretch}
+  #editor #workArea{grid-area:1/1}
+  #editor .panel{grid-area:1/2;align-self:start;margin:auto;padding-left:10px;gap:10px}
+  #editor #stage{height:auto}
+  #editor .settings{gap:10px}
+}
+@media(orientation:landscape) and (max-width:990px){
+  #editor .panel{padding-left:6px;gap:5px}
+  #actions{grid-template-columns:minmax(0,1fr) 42px 42px}
+  #actions #preview,#actions #save{font-size:0}
+  #actions button svg{display:inline-block;margin:0}
+  #layoutPanel,#backgroundPanel,#textPanel,#filtersPanel{grid-template-columns:minmax(0,1fr)}
+  #editor .settings .row{flex-wrap:wrap}
+  #pageTools #axisPick{flex-basis:100%}
+  #editor #symbols{grid-template-columns:repeat(4,1fr)}
+  #editor .settings{gap:4px}
+}
+#customRatio{display:none!important}
+#layoutPanel #favorite{grid-column:2;grid-row:1}
+#layoutPanel #ratiosPick{grid-column:1;grid-row:2}
+#layoutPanel #orientationPick{grid-column:2;grid-row:2}
+#layoutPanel #layoutsPick{grid-column:1;grid-row:1}
+#pageTools{grid-row:3}
+#editor .panel{max-width:560px}
+#editor .settings .swatches{gap:5px}
+#editor .settings .swatches button{padding:0;min-width:0;min-height:32px}
+@media(orientation:landscape) and (max-width:990px){
+  #editor #layoutPanel>*:not(.choiceSource){grid-area:auto}
+  #editor #layoutPanel #favorite{grid-area:auto}
+}
+@supports not (height:100dvh){
+  body:has(#editor:not([hidden])){--usable:100vh;height:100vh}
+}
