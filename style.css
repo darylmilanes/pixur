@@ -37,3 +37,14 @@ canvas{touch-action:none;user-select:none;-webkit-touch-callout:none}
 #crop button{font-size:13px;padding:10px}
 #done{background:#6535d9;color:white}
 #stage{height:clamp(195px,calc(100dvh - 482px),610px)}
+.panel,.settings{gap:6px}
+.settings{display:grid;align-content:center;min-height:144px}
+.settings label{height:30px;display:grid;grid-template-columns:66px 1fr;text-align:left}
+.settings input{width:100%;min-width:0;height:30px;margin:0}
+.swatches{display:flex;gap:6px;justify-content:space-between;padding:4px}
+.swatches button{padding:0;flex:1;height:32px;border-radius:9px;border:1px solid #15112222}
+.swatches button.active{outline:2px solid #7138d9;outline-offset:2px;box-shadow:none}
+#tabs button{background:transparent;color:#716b7a;padding:8px 0}
+#tabs .active{color:#5225bd;background:#ede7fc;box-shadow:none}
+#backgroundNote{margin:4px 0;font-size:12px}
+#stage{height:clamp(190px,calc(100dvh - 465px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),610px)}

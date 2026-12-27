@@ -21,10 +21,24 @@
 <div id="stage"><canvas id="art" aria-label="Collage preview"></canvas></div>
 <div id="tools"><p id="hint">Drag to position · Pinch to zoom · Tap to select</p><div id="crop" hidden><label>Zoom <input id="zoom" type="range" min="1" max="5" step=".01" value="1"></label><button id="center">Reset</button><button id="done">Done</button></div></div>
 <div class="panel">
+<div class="row" id="tabs"></div>
+<div class="settings" id="layoutPanel">
 <div class="row" id="layouts"></div>
 <div class="row" id="ratios"></div>
-<label>Spacing <input type="range" min="0" max="30" value="8" id="gap"></label>
 <div class="row" id="formats"></div>
+</div>
+<div class="settings" id="backgroundPanel" hidden>
+<div class="row" id="backgrounds"></div>
+<div id="colors" class="swatches" aria-label="Background colors"></div>
+<div class="row" id="directions"></div>
+<small id="backgroundNote">Adjust spacing in Frame to reveal the background.</small>
+</div>
+<div class="settings" id="framePanel" hidden>
+<label>Spacing <input type="range" min="0" max="30" value="8" id="gap"></label>
+<label>Corners <input type="range" min="0" max="50" value="0" id="corners"></label>
+<label>Border <input type="range" min="0" max="12" value="0" id="border"></label>
+<div id="inks" class="swatches" aria-label="Border colors"></div>
+</div>
 <button class="primary" id="save">↓ Save collage</button>
 </div></section>
 </main>

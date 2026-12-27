@@ -17,11 +17,12 @@ function ask(title, message, action) {
   $('#ok').onclick = () => { dialog.close(); action?.() }
   dialog.showModal()
 }
-$('#info').onclick = () => ask('pixur · v1.1','Choose 2–20 photos. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Tap two frames to swap them, then save your collage before leaving. Photos stay on this device. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
+$('#info').onclick = () => ask('pixur · v1.2','Choose 2–20 photos. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. Tap two frames to swap them, then save your collage before leaving. Photos stay on this device. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
 $('#cancel').onclick = () => dialog.close()
 dialog.onclick = e => { if (e.target === dialog) dialog.close() }
 $('#reset').onclick = () => ask('Start over?', 'This clears the current collage. Your original photos stay untouched.', () => {
   stopGesture()
+  backdrop = null
   photos = []
   selected = -1
   canvas.width = 1
@@ -52,7 +53,117 @@ options('#ratios',['1:1','4:5','9:16','3:2','16:9'],'4:5',v => {
   arrange()
 })
 options('#formats',['JPEG','PNG'],'JPEG',v => format=v)
-$('#gap').oninput = () => draw()
+let background = 'Solid', direction = 'Diagonal', ink = '#ffffff'
+const palette = {
+  White:'#ffffff', Ink:'#191724', Cream:'#fff2d9', Rose:'#ffc6d4',
+  Sky:'#aad7ff', Mint:'#a5e2ce', Violet:'#8253df', Coral:'#ff795c'
+}
+const gradients = {
+  Sunset:['#ffbd68','#f64687'], Lagoon:['#55e6cc','#205ac7'],
+  Dusk:['#28264e','#ad72e9'], Dawn:['#ffe4cc','#eca5d5'],
+  Forest:['#124a45','#9dc997'], Ice:['#e9faff','#a0b6ed'],
+  Ember:['#1b142d','#ba4654'], Prism:['#7344ff','#ff679b']
+}
+let solid = palette.White, blend = gradients.Sunset
+function swatches(id,choices,current,apply) {
+  const row = $(id)
+  row.replaceChildren()
+  for (const [name,value] of Object.entries(choices)) {
+    const button = document.createElement('button')
+    button.setAttribute('aria-label',name)
+    button.title = name
+    button.style.background = Array.isArray(value) ? 'linear-gradient(135deg,'+value.join(',')+')' : value
+    function mark(active) {
+      button.setAttribute('aria-pressed',active)
+      button.classList.toggle('active',active)
+    }
+    mark(current===value)
+    button.onclick = () => {
+      for (const other of row.children) {
+        other.classList.toggle('active',false)
+        other.setAttribute('aria-pressed',false)
+      }
+      mark(true)
+      apply(value)
+      draw()
+    }
+    row.append(button)
+  }
+}
+options('#tabs',['Layout','Background','Frame'],'Layout',tab=>{
+  for (const name of ['Layout','Background','Frame']) {
+    $('#'+name.toLowerCase()+'Panel').hidden = tab!==name
+  }
+})
+options('#directions',['Diagonal','Vertical','Horizontal'],'Diagonal',v=>{
+  direction=v
+  if (photos.length) draw()
+})
+options('#backgrounds',['Solid','Gradient','Blur'],'Solid',v=>{
+  background=v
+  $('#colors').hidden = v==='Blur'
+  $('#directions').hidden = v!=='Gradient'
+  $('#backgroundNote').hidden = v==='Gradient'
+  $('#backgroundNote').textContent = v==='Blur' ? 'Uses the first photo. Increase spacing in Frame to reveal more.' : 'Adjust spacing in Frame to reveal the background.'
+  if (v==='Solid') swatches('#colors',palette,solid,c=>solid=c)
+  if (v==='Gradient') swatches('#colors',gradients,blend,c=>blend=c)
+  if (photos.length) draw()
+})
+swatches('#inks',palette,ink,c=>{
+  ink=c
+  if (!Number($('#border').value)) $('#border').value=3
+})
+let redrawId
+for (const id of ['#gap','#border','#corners']) {
+  $(id).oninput = () => {
+    cancelAnimationFrame(redrawId)
+    redrawId=requestAnimationFrame(()=>{if (photos.length) draw()})
+  }
+}
+
+// Downsample and smooth the first photo without relying on Canvas filter support.
+let backdrop
+function blurredPhoto() {
+  const p=photos[0]
+  if (backdrop?.photo===p && backdrop.ratio===ratio) return backdrop.image
+  const image=document.createElement('canvas')
+  image.width=Math.round(20*Math.min(1,ratio))
+  image.height=Math.round(20/Math.max(1,ratio))
+  const c=image.getContext('2d'), w=image.width, h=image.height
+  const scale=Math.max(w/p.width,h/p.height)
+  c.fillStyle='#fff'
+  c.fillRect(0,0,w,h)
+  c.drawImage(p,(w-p.width*scale)/2,(h-p.height*scale)/2,p.width*scale,p.height*scale)
+  const pixels=c.getImageData(0,0,w,h)
+  for (let pass=0;pass<3;pass++) {
+    const data=pixels.data.slice()
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++) for(let k=0;k<3;k++) {
+      let sum=0
+      for(let j=-1;j<=1;j++) for(let i=-1;i<=1;i++)
+        sum+=data[4*(clamp(y+j,0,h-1)*w+clamp(x+i,0,w-1))+k]
+      pixels.data[4*(y*w+x)+k]=sum/9
+    }
+  }
+  c.putImageData(pixels,0,0)
+  backdrop={photo:p,ratio,image}
+  return image
+}
+function fillBackground() {
+  const {width:w,height:h}=canvas
+  if (background==='Blur') {
+    ctx.drawImage(blurredPhoto(),0,0,w,h)
+    return
+  }
+  ctx.fillStyle=solid
+  if (background==='Gradient') {
+    const g=ctx.createLinearGradient(0,0,direction==='Vertical'?0:w,direction==='Horizontal'?0:h)
+    g.addColorStop(0,blend[0])
+    g.addColorStop(1,blend[1])
+    ctx.fillStyle=g
+  }
+  ctx.fillRect(0,0,w,h)
+}
+
 
 // Decode one at a time and bound the working set on mobile.
 async function decode(file, limit) {
@@ -174,16 +285,35 @@ function source(i,z=edit(photos[i]).z) {
   const h = Math.min(1,b.height/scale/p.height)
   return {w,h,x:clamp(state.x-w/2,0,1-w),y:clamp(state.y-h/2,0,1-h)}
 }
-function paint(i) {
-  const p = photos[i], b = box(i), s = source(i)
-  ctx.drawImage(p,s.x*p.width,s.y*p.height,s.w*p.width,s.h*p.height,
-    b.left,b.top,b.width,b.height)
-  if (selected===i) {
-    ctx.lineWidth = Math.max(5,Math.round(canvas.width/160))
-    const d = ctx.lineWidth/2
-    ctx.strokeStyle = '#8044ff'
-    ctx.strokeRect(b.left+d,b.top+d,b.width-2*d,b.height-2*d)
+function paint(i,full=false) {
+  const p=photos[i], b=box(i), s=source(i)
+  const {left:x,top:y,width:w,height:h}=b
+  const short=Math.min(w,h)
+  const radius=short*Number($('#corners').value)/100
+  const border=Math.min(short/5,Number($('#border').value)*Math.min(canvas.width,canvas.height)/500)
+  ctx.save()
+  if (!full) {
+    ctx.beginPath()
+    ctx.rect(x,y,w,h)
+    ctx.clip()
+    fillBackground()
   }
+  ctx.beginPath()
+  if (radius) ctx.roundRect(x,y,w,h,radius)
+  else ctx.rect(x,y,w,h)
+  ctx.clip()
+  ctx.drawImage(p,s.x*p.width,s.y*p.height,s.w*p.width,s.h*p.height,x,y,w,h)
+  if (border) {
+    ctx.lineWidth=2*border
+    ctx.strokeStyle=ink
+    ctx.stroke()
+  }
+  if (selected===i) {
+    ctx.lineWidth=2*Math.max(5,Math.round(canvas.width/160))
+    ctx.strokeStyle='#8044ff'
+    ctx.stroke()
+  }
+  ctx.restore()
 }
 function controls() {
   $('#crop').hidden = selected<0
@@ -192,9 +322,8 @@ function controls() {
   if (selected>=0) $('#zoom').value = edit(photos[selected]).z
 }
 function draw() {
-  ctx.fillStyle = 'white'
-  ctx.fillRect(0,0,canvas.width,canvas.height)
-  frames.forEach((_,i)=>paint(i))
+  fillBackground()
+  frames.forEach((_,i)=>paint(i,true))
   controls()
 }
 const touches = new Map()
@@ -278,8 +407,7 @@ canvas.onpointerup = e => {
     const temp = photos[other]
     photos[other] = photos[i]
     photos[i] = temp
-    paint(i)
-    paint(other)
+    draw()
     controls()
   }
 }
