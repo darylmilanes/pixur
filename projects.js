@@ -293,10 +293,16 @@ $('#reset').onclick=async()=>{
   if(saved) home()
   else ask('Leave without saving?','Unsaved changes will be lost. Cancel to retry or export a copy.',home,'Discard')
 }
-$('#sync').onclick=()=>{
-  if(!project) return
-  queueSave(0)
-  flush()
+$('#sync').onclick=async()=>{
+  if(!project || $('#sync').disabled) return
+  const saving=project
+  $('#sync').disabled=true
+  try {
+    queueSave(0)
+    if(await flush() && project===saving && !document.querySelector('dialog[open]')) {
+      ask('Project saved','Your collage is saved in My projects on this device.')
+    }
+  } finally { $('#sync').disabled=false }
 }
 // Listen after the editor handlers so only completed interactions are recorded.
 $('#editor').addEventListener('click',e=>{

@@ -8,6 +8,7 @@ actionIcon('deletePhoto','trash','Delete photo')
 function hitPhoto(point) {
   return drawOrder().slice().reverse().find(i=>{
     const b=box(i),p=framePoint(point,b,i)
+    if(b.polygon) return inBand(p,b.polygon)
     return p.x>=b.left && p.x<b.left+b.width && p.y>=b.top && p.y<b.top+b.height
   })
 }
@@ -46,6 +47,8 @@ function moveSwap(e) {
   targetBox.hidden=to===undefined||to===swapDrag.from
   if(!targetBox.hidden) {
     const b=box(to)
+    targetBox.style.clipPath=b.polygon?'polygon('+b.polygon.map(([x,y])=>
+      (x-b.left)*100/b.width+'% '+(y-b.top)*100/b.height+'%').join(',')+')':'none'
     Object.assign(targetBox.style,{
       left:r.left-view.left+b.left*r.width/canvas.width+'px',
       top:r.top-view.top+b.top*r.height/canvas.height+'px',
@@ -158,13 +161,14 @@ function dividers(cells) {
       const lo=Math.min(...group.map(e=>e.lo)),hi=Math.max(...group.map(e=>e.hi))
       const span=end=>group.filter(e=>e.end===end).reduce((sum,e)=>sum+e.hi-e.lo,0)
       if(!near(span(0),hi-lo)||!near(span(1),hi-lo)) continue
+      const minimum=basicLayouts.includes(layout) ? .016 : .085
       const min=Math.max(...group.filter(e=>e.end).map(e=>{
         const f=cells[e.i]
-        return f[axis]+Math.min(.085,f[axis+2])
+        return f[axis]+Math.min(minimum,f[axis+2])
       }))
       const max=Math.min(...group.filter(e=>!e.end).map(e=>{
         const f=cells[e.i]
-        return f[axis]+f[axis+2]-Math.min(.085,f[axis+2])
+        return f[axis]+f[axis+2]-Math.min(minimum,f[axis+2])
       }))
       if(max-min>1e-6) result.push({axis,at:first.at,lo,hi,min,max,group})
     }
@@ -186,7 +190,13 @@ function placeHandle(button,d,at=d.at){
   const mid=(d.lo+d.hi)/2
   const gap=Number($('#gap').value)*Math.min(canvas.width,canvas.height)/500
   const coord=(v,n)=>v+(0.5-v)*gap/n
-  const x=coord(d.axis?mid:at,canvas.width),y=coord(d.axis?at:mid,canvas.height)
+  let x=coord(d.axis?mid:at,canvas.width),y=coord(d.axis?at:mid,canvas.height)
+  if(diagonal(layout)&&!d.axis){
+    const t=cutAt(at)/2
+    x=t
+    y=layout===basicLayouts[3]?1-t:t
+    button.style.transform="translate(-50%,-50%) rotate("+(layout===basicLayouts[3]?-1:1)*Math.atan2(r.width,r.height)+"rad)"
+  }
   button.style.left=r.left-view.left+x*r.width+'px'
   button.style.top=r.top-view.top+y*r.height+'px'
 }
@@ -203,7 +213,7 @@ function requestDividers(){
       handle.onpointerdown=e=>{
         if(e.button!==0||dividerDrag||gesture||swapDrag) return
         handle.setPointerCapture(e.pointerId)
-        dividerDrag={id:e.pointerId,handle,d,start:d.axis?e.clientY:e.clientX,base:frames.map(f=>f.slice())}
+        dividerDrag={id:e.pointerId,handle,d,x:e.clientX,y:e.clientY,start:d.axis?e.clientY:e.clientX,base:frames.map(f=>f.slice())}
         handle.classList.add('moving')
       }
       handle.onpointermove=e=>{
@@ -211,7 +221,12 @@ function requestDividers(){
         const {start,base}=dividerDrag
         const rect=canvas.getBoundingClientRect()
         const shift=(d.axis?e.clientY:e.clientX)-start
-        const at=adjustDivider(frames,base,d,d.at+shift/(d.axis?rect.height:rect.width))
+        let fraction=d.at+shift/(d.axis?rect.height:rect.width)
+        if(diagonal(layout)&&!d.axis){
+          const sign=layout===basicLayouts[3]?-1:1
+          fraction=fractionAt(cutAt(d.at)+(e.clientX-dividerDrag.x)/rect.width+sign*(e.clientY-dividerDrag.y)/rect.height)
+        }
+        const at=adjustDivider(frames,base,d,fraction)
         placeHandle(handle,d,at)
         if(!pending) pending=requestAnimationFrame(()=>{pending=0;draw()})
       }

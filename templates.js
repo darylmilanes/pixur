@@ -89,3 +89,61 @@ function tape(c,b,i) {
   c.fillStyle=['#e6b55ec9','#85b8acc9','#ed9a93c9'][i%3]
   c.fillRect(-u*.16,-u*.037,u*.32,u*.074)
 }
+
+// Basic grids store ordinary normalized dividers so resizing, project restore
+// and undo use the same data as the rest of the editor.
+const basicLayouts=['Horizontal','Vertical','Diagonal ↗','Diagonal ↘']
+function basicGrid(name,count) {
+  return Array.from({length:count},(_,i)=>name==='Horizontal'
+    ?[0,i/count,1,1/count]:[i/count,0,1/count,1])
+}
+function diagonal(name) {
+  return name===basicLayouts[2]||name===basicLayouts[3]
+}
+// Invert the area below x+y=t in a unit square. Equal frame widths
+// therefore give the corner photos the same visible area as middle photos.
+function cutAt(fraction) {
+  const t=clamp(fraction,0,1)
+  return t<=.5?Math.sqrt(2*t):2-Math.sqrt(2*(1-t))
+}
+function fractionAt(cut) {
+  const t=clamp(cut,0,2)
+  return t<=1?t*t/2:1-(2-t)**2/2
+}
+function diagonalBox(frame,width,height,spacing,falling) {
+  const [start,y,span,h]=frame
+  const a=cutAt(start),b=cutAt(start+span)
+  const gap=Math.min(spacing,Math.min(width,height*h)*(b-a)*.26)
+  const W=width-2*gap,H=height*h-2*gap
+  const inset=gap*Math.hypot(1/W,1/H)/2
+  const lo=a>1e-6?a+inset:0,hi=b<2-1e-6?b-inset:2
+  const corners=[[Math.min(lo,1),Math.max(0,lo-1)]]
+  if(lo<1&&hi>1) corners.push([1,0])
+  corners.push([Math.min(hi,1),Math.max(0,hi-1)],[Math.max(0,hi-1),Math.min(hi,1)])
+  if(lo<1&&hi>1) corners.push([0,1])
+  corners.push([Math.max(0,lo-1),Math.min(lo,1)])
+  const polygon=corners.map(([u,v])=>[gap+W*u,height*y+gap+H*(falling?1-v:v)])
+  const xs=polygon.map(p=>p[0]),ys=polygon.map(p=>p[1])
+  const left=Math.min(...xs),top=Math.min(...ys)
+  return {left,top,width:Math.max(...xs)-left,height:Math.max(...ys)-top,polygon}
+}
+function traceBand(c,points,radius) {
+  const n=points.length
+  const last=points[n-1],first=points[0]
+  c.moveTo((last[0]+first[0])/2,(last[1]+first[1])/2)
+  for(let i=0;i<n;i++){
+    const [x,y]=points[i],prev=points[(i+n-1)%n],next=points[(i+1)%n]
+    const r=Math.min(radius,.18*Math.hypot(x-prev[0],y-prev[1]),.18*Math.hypot(x-next[0],y-next[1]))
+    if(r>.01) c.arcTo(x,y,next[0],next[1],r)
+    else c.lineTo(x,y)
+  }
+  c.closePath()
+}
+function inBand(p,points) {
+  let inside=false
+  for(let i=0,j=points.length-1;i<points.length;j=i++) {
+    const [x,y]=points[i],[u,v]=points[j]
+    if((y>p.y)!==(v>p.y)&&p.x<(u-x)*(p.y-y)/(v-y)+x) inside=!inside
+  }
+  return inside
+}

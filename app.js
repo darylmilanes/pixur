@@ -41,7 +41,7 @@ function ask(title, message, action, confirmLabel='Confirm') {
   $('#ok').onclick = () => { dialog.close(); action?.() }
   dialog.showModal()
 }
-$('#info').onclick = () => ask('pixur · v2.2','Choose 2–20 photos. In Layout, use + to add up to 10 slides. Smart connects photos across slides. Swipe in Preview. Choose orientation for the slide shape or slide flow for the swipe direction. In Layout, drag the white handles to resize neighboring cells. Hold a photo and drag it onto another to swap. Tap a photo to replace or remove it. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Filters, tap a photo to adjust its colors or apply its settings to all photos. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then export your collage to save or share it. Projects save automatically in this browser. Tap the project name to save now. Clearing site data removes projects. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
+$('#info').onclick = () => ask('pixur · v2.3','Choose 2–20 photos. In Layout, use + to add up to 10 slides. Smart connects photos across slides. Swipe in Preview. Choose orientation for the slide shape or slide flow for the swipe direction. In Layout, drag the white handles to resize neighboring cells. Hold a photo and drag it onto another to swap. Tap a photo to replace or remove it. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Filters, tap a photo to adjust its colors or apply its settings to all photos. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then export your collage to save or share it. Projects save automatically in this browser. Tap the project name to save now. Clearing site data removes projects. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
 $('#cancel').onclick = () => dialog.close()
 dialog.onclick = e => { if (e.target === dialog) dialog.close() }
 function options(id, values, initial, change) {
@@ -190,7 +190,7 @@ $('#zipSlides').onclick=async()=>{
   } finally { if(job===zipJob) zip.disabled=false }
 }
 
-options('#layouts',['Smart','Grid','Feature','Mosaic',...templates],'Smart',v => {layout=v; arrange()})
+options('#layouts',['Smart','Grid',...basicLayouts,'Feature','Mosaic',...templates],'Smart',v => {layout=v; arrange()})
 options('#ratios',['1:1','4:5','9:16','3:2','16:9'],'4:5',v => {
   const [w,h] = v.split(':')
   ratio = w/h
@@ -605,6 +605,7 @@ function arrange() {
   const n = photos.length
   resizeScene()
   const aspect=sceneAspect()
+  if(basicLayouts.includes(layout)) { frames=basicGrid(layout,n); draw(); return }
   if(n===1) {frames=[[0,0,1,1]]; draw(); return}
   if (slides>1 && layout==='Smart') {
     // Offset internal seams in alternating rows to carry images across swipes.
@@ -654,6 +655,13 @@ function edit(photo) {
 }
 function box(i) {
   const [x,y,w,h] = frames[i]
+  if(diagonal(layout)) {
+    // Use a common inset even when a single band is much narrower.
+    const spacing=Number($('#gap').value)*Math.min(canvas.width,canvas.height)/500
+    const limit=Math.min(...frames.map(([at,,span,height])=>
+      Math.min(canvas.width,canvas.height*height)*(cutAt(at+span)-cutAt(at))*.26))
+    return diagonalBox(frames[i],canvas.width,canvas.height,Math.min(limit,spacing),layout===basicLayouts[3])
+  }
   const gap = Math.min(Math.floor(Math.min(w*canvas.width,h*canvas.height)*.45),Math.round(Number($('#gap').value)*Math.min(canvas.width,canvas.height)/500))
   const left = Math.round(x*(canvas.width-gap))+gap
   const top = Math.round(y*(canvas.height-gap))+gap
@@ -672,7 +680,7 @@ function source(i,z=edit(photos[i]).z) {
   return {w,h,x:clamp(state.x-w/2,0,1-w),y:clamp(state.y-h/2,0,1-h)}
 }
 function paint(i,full=false,preview=false) {
-  if(customFrames && !full) { draw(); return }
+  if((customFrames || diagonal(layout)) && !full) { draw(); return }
   const p=photos[i], b=box(i), s=source(i)
   const {left:x,top:y,width:w,height:h}=b
   const short=Math.min(w,h)
@@ -696,15 +704,18 @@ function paint(i,full=false,preview=false) {
   if (b.cell) decorate(ctx,layout,b)
   ctx.save()
   ctx.beginPath()
-  if (radius) ctx.roundRect(x,y,w,h,radius)
+  if (b.polygon) traceBand(ctx,b.polygon,radius)
+  else if (radius) ctx.roundRect(x,y,w,h,radius)
   else ctx.rect(x,y,w,h)
   ctx.clip()
+  ctx.save()
   if(t?.flipX||t?.flipY) {
     ctx.translate(x+w/2,y+h/2)
     ctx.scale(t.flipX?-1:1,t.flipY?-1:1)
     ctx.translate(-x-w/2,-y-h/2)
   }
   drawPhoto(ctx,p,s,b,preview||!!dragging||!!dividerDrag)
+  ctx.restore()
   if (border) {
     ctx.lineWidth=2*border
     ctx.strokeStyle=ink
@@ -937,6 +948,8 @@ exportPanel.onclose=()=>{ if(!exportPanel.open) invalidateExport() }
 download.onclick=()=>{
   if (readyFile?.blob.type!=="application/zip") return
   saveBlob(readyFile.blob,readyFile.filename,exportPanel)
+  exportPanel.close()
+  ask('Done','ZIP download started.')
 }
 share.onclick=async()=>{
   const item=readyFile
@@ -945,6 +958,10 @@ share.onclick=async()=>{
   try {
     // Call directly from the tap to preserve browser user activation.
     await navigator.share({files:item.files})
+    if(item===readyFile && exportPanel.open) {
+      exportPanel.close()
+      ask('Done',item.files.length===1?'Image handed to your device.':'Images handed to your device.')
+    }
   } catch(error) {
     if (item===readyFile && error.name!=='AbortError')
       showImages(item.files)

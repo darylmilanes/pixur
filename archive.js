@@ -85,7 +85,7 @@ async function restoreBackup(file) {
   check(version===1 && typeof r.name==='string' && r.name.length<=100)
   check(Array.isArray(r.items)&&inRange(r.items.length,1,20)&&r.frames.length===r.items.length)
   check(inRange(r.ratio,1/3,3)&&Number.isInteger(r.slides??1)&&inRange(r.slides??1,1,10))
-  check(['Smart','Grid','Feature','Mosaic',...templates].includes(r.layout))
+  check(['Smart','Grid','Feature','Mosaic',...basicLayouts,...templates].includes(r.layout))
   check(['Solid','Gradient','Blur'].includes(r.background)&&validColor(r.solid)&&validColor(r.ink))
   check(Array.isArray(r.blend)&&r.blend.length===2&&r.blend.every(validColor))
   check(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(r.thumbnail))

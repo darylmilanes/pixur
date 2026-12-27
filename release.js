@@ -42,7 +42,12 @@ async function offerBackup(record) {
   } catch {$('#backupStatus').textContent='Unable to prepare the backup. Please try again.'}
 }
 backupDialog.onclose=()=>{backupToken++;backupBlob=null}
-$('#saveBackup').onclick=()=>saveBlob(backupBlob,'pixur-backup-'+Date.now()+'.zip',backupDialog)
+$('#saveBackup').onclick=()=>{
+  if(!backupBlob) return
+  saveBlob(backupBlob,'pixur-backup-'+Date.now()+'.zip',backupDialog)
+  backupDialog.close()
+  ask('Done','Backup download started.')
+}
 $('#cancelBackup').onclick=()=>backupDialog.close()
 $('#restore').onclick=()=>$('#restoreFile').click()
 $('#restoreFile').onchange=async e=>{
