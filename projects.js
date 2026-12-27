@@ -1,0 +1,279 @@
+'use strict'
+const sources=new WeakMap()
+let project=null, dirty=false, saveTimer, writing, database
+const statusLine=$('#status')
+function statusMessage(message,error=false) {
+  statusLine.textContent=message
+  statusLine.classList.toggle('error',error)
+}
+function connect() {
+  if (!database) database=new Promise((resolve,reject)=>{
+    const request=indexedDB.open('pixur-projects',1)
+    request.onupgradeneeded=()=>{
+      request.result.createObjectStore('projects',{keyPath:'id'})
+      request.result.createObjectStore('photos')
+    }
+    request.onerror=()=>reject(request.error)
+    request.onsuccess=()=>{
+      const db=request.result
+      db.onversionchange=()=>{ db.close(); database=null }
+      resolve(db)
+    }
+  }).catch(error=>{ database=null; throw error })
+  return database
+}
+async function readStore(name,key) {
+  const db=await connect()
+  return new Promise((resolve,reject)=>{
+    const store=db.transaction(name).objectStore(name)
+    const req=key===undefined?store.getAll():store.get(key)
+    req.onsuccess=()=>resolve(req.result)
+    req.onerror=()=>reject(req.error)
+  })
+}
+// Commit both stores atomically and reject edits based on an older revision.
+async function persist(record,added=[],remove=false) {
+  const db=await connect()
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(['projects','photos'],'readwrite')
+    const records=tx.objectStore('projects'), files=tx.objectStore('photos')
+    const req=records.get(record.id)
+    let conflict=false
+    tx.onabort=()=>reject(conflict?new Error('conflict'):tx.error)
+    tx.oncomplete=()=>resolve(record.revision+1)
+    req.onsuccess=()=>{
+      if ((req.result?.revision??0)!==record.revision) {
+        conflict=true
+        tx.abort()
+        return
+      }
+      try {
+        if (remove) {
+          records.delete(record.id)
+          for (const item of record.items) files.delete([record.id,item.key])
+        } else {
+          for (const item of added) files.put(item.blob,[record.id,item.key])
+          records.put({...record,revision:record.revision+1})
+        }
+      } catch { tx.abort() }
+    }
+  })
+}
+function beginProject() {
+  project={id:crypto.randomUUID(),name:'Collage · '+new Date().toLocaleDateString(),revision:0}
+  $('#count').textContent=project.name
+  statusMessage('Saving…')
+}
+function thumbnail() {
+  const thumb=document.createElement('canvas')
+  thumb.width=Math.round(200*Math.min(1,ratio))
+  thumb.height=Math.round(200/Math.max(1,ratio))
+  const c=thumb.getContext('2d')
+  const old=selected
+  if (old>=0) { selected=-1; paint(old) }
+  try {
+    c.drawImage(canvas,0,0,thumb.width,thumb.height)
+    if (bounds.size) c.drawImage(overlay,0,0,thumb.width,thumb.height)
+    return thumb.toDataURL('image/jpeg',.8)
+  } finally {
+    selected=old
+    if (old>=0) paint(old)
+  }
+}
+function snapshot() {
+  const added=[]
+  const items=photos.map(photo=>{
+    const src=sources.get(photo)
+    if (!src.key) src.key=crypto.randomUUID()
+    if (src.file) added.push({key:src.key,blob:src.file.slice(0,src.file.size,src.file.type),src})
+    return {key:src.key,limit:src.limit,crop:{...edit(photo)},grade:{...grade(photo)}}
+  })
+  const record={...project,updated:Date.now(),thumbnail:thumbnail(),items,
+    frames,layout,ratio,background,direction,solid,blend,ink,format,edge,
+    layers:JSON.parse(JSON.stringify(layers)),quality:quality.value,
+    gap:$('#gap').value,border:$('#border').value,corners:$('#corners').value}
+  return {record,added}
+}
+function queueSave(delay=550) {
+  if(!project || !photos.length) return
+  dirty=true
+  statusMessage('Saving…')
+  clearTimeout(saveTimer)
+  saveTimer=setTimeout(flush,delay)
+}
+function flush() {
+  clearTimeout(saveTimer)
+  if(writing) return writing
+  if(!dirty || !project) return Promise.resolve(true)
+  writing=Promise.resolve().then(async()=>{
+    while(dirty) {
+      dirty=false
+      const {record,added}=snapshot()
+      project.revision=await persist(record,added)
+      for(const {src} of added) delete src.file
+    }
+    statusMessage('Saved · '+photos.length+' photos')
+    return true
+  }).catch(error=>{
+    dirty=true
+    statusMessage('Not saved · Retry',true)
+    toast(error?.message==='conflict'?'Project changed elsewhere. Export this version before leaving.':'Could not save locally. Check device storage or export your collage.',5000)
+    return false
+  }).finally(()=>{writing=null})
+  return writing
+}
+
+function chooseOption(id,value) {
+  const button=Array.from($(id).children).find(b=>b.textContent===value)
+  if (button) button.click()
+}
+function applySettings(record) {
+  // Update controls before attaching photos, avoiding intermediate renders.
+  layout=record?.layout??'Smart'
+  ratio=record?.ratio??.8
+  markChoice('#layouts',layout)
+  markChoice('#ratios',({'1':'1:1','0.8':'4:5','0.5625':'9:16','1.5':'3:2'})[ratio]??'16:9')
+  for(const key of ['gap','border','corners']) $('#'+key).value=record?.[key]??(key==='gap'?8:0)
+  solid=record?.solid??palette.White
+  blend=Object.values(gradients).find(pair=>pair.join()===record?.blend?.join())??gradients.Sunset
+  ink=record?.ink??palette.White
+  swatches('#inks',palette,ink,c=>{
+    ink=c
+    if(!Number($('#border').value)) $('#border').value=3
+  })
+  chooseOption('#backgrounds',record?.background??'Solid')
+  chooseOption('#directions',record?.direction??'Diagonal')
+  chooseOption('#formats',record?.format??'JPEG')
+  chooseOption('#sizes',(record?.edge??2400)+' px')
+  quality.value=record?.quality??94
+  $('#percent').textContent=quality.value+'%'
+  layers=record?.layers??newLayers()
+  chooseOption('#kinds','Destination')
+  chooseOption('#tabs','Layout')
+}
+async function resumeProject(id) {
+  $('main').inert=true
+  try {
+    const record=await readStore('projects',id)
+    const batch=[]
+    for (const item of record.items) {
+      toast('Opening photo '+(batch.length+1)+' of '+record.items.length)
+      const file=await readStore('photos',[id,item.key])
+      const photo=await decode(file,item.limit)
+      sources.set(photo,{key:item.key,limit:item.limit})
+      edits.set(photo,item.crop)
+      grades.set(photo,item.grade)
+      batch.push(photo)
+    }
+    applySettings(record)
+    frames=record.frames
+    photos=batch
+    canvas.width=Math.round(2400*Math.min(1,ratio))
+    canvas.height=Math.round(2400/Math.max(1,ratio))
+    draw()
+    project={id,name:record.name,revision:record.revision}
+    $('#count').textContent=project.name
+    $('#add').disabled=photos.length===20
+    $('#welcome').hidden=true
+    $('#editor').hidden=false
+    $('output').hidden=true
+    statusMessage('Saved · '+photos.length+' photos')
+  } catch {
+    photos=[]
+    project=null
+    toast('Unable to open this project. The saved copy is unchanged.')
+  } finally { $('main').inert=false }
+}
+function element(tag,text) {
+  const node=document.createElement(tag)
+  if(text!==undefined) node.textContent=text
+  return node
+}
+async function manage(record,remove=false) {
+  $('main').inert=true
+  try {
+    await persist(record,[],remove)
+  } catch {
+    toast('Project could not be updated. Check the latest saved copy.')
+  } finally {
+    await gallery()
+    $('main').inert=false
+  }
+}
+function rename(record) {
+  const input=$('#projectName')
+  ask('Rename project','Choose a name for this collage.',()=>{
+    const name=input.value.trim()
+    if (name) manage({...record,name,updated:Date.now()})
+  },'Rename')
+  input.value=record.name
+  input.hidden=false
+  input.select()
+}
+async function gallery() {
+  try {
+    const records=await readStore('projects')
+    const cards=$('#cards')
+    cards.replaceChildren()
+    for(const record of records.sort((a,b)=>b.updated-a.updated)) {
+      const row=element('article'),open=element('button'),image=element('img'),info=element('div')
+      open.className='resume'
+      open.onclick=()=>resumeProject(record.id)
+      image.src=record.thumbnail
+      image.alt=''
+      info.append(element('b',record.name),element('small',record.items.length+' photos · '+new Date(record.updated).toLocaleDateString()))
+      open.append(image,info)
+      const editName=element('button','Rename'),remove=element('button','Delete')
+      editName.onclick=()=>rename(record)
+      remove.className='delete'
+      remove.onclick=()=>ask('Delete project?','“'+record.name+'” and its saved photos will be removed from Pixur. Your camera roll is unchanged.',()=>manage(record,true),'Delete')
+      row.append(open,editName,remove)
+      cards.append(row)
+    }
+    $('#gallery').hidden=!records.length
+  } catch { toast('Project storage unavailable. Export before leaving Pixur.') }
+}
+function home() {
+  clearTimeout(saveTimer)
+  dirty=false
+  project=null
+  stopGesture()
+  discardUndo()
+  bounds.clear()
+  overlay.width=1
+  buffer.width=1
+  backdrop=null
+  photos=[]
+  frames=[]
+  selected=-1
+  canvas.width=1
+  applySettings()
+  $('#editor').hidden=true
+  $('#welcome').hidden=false
+  gallery()
+}
+$('#reset').onclick=async()=>{
+  $('main').inert=true
+  const saved=await flush()
+  $('main').inert=false
+  if(saved) home()
+  else ask('Leave without saving?','Unsaved changes will be lost. Cancel to retry or export a copy.',home,'Discard')
+}
+$('#sync').onclick=()=>{
+  if(!project) return
+  queueSave(0)
+  flush()
+}
+// Listen after the editor handlers so only completed interactions are recorded.
+$('#editor').addEventListener('click',e=>{
+  if(e.target.closest('#layouts,#ratios,#backgroundPanel,#inks,#fonts,#textColors,#clearText,#presets,#resetGrade,#copyGrade,#undoGrade,#center')) queueSave()
+})
+$('#editor').addEventListener('input',()=>queueSave())
+for(const event of ['pointerup','pointercancel']) canvas.addEventListener(event,()=>queueSave())
+for(const event of ['input','click']) exportPanel.addEventListener(event,e=>{
+  if(e.target.closest('#formats,#sizes,#quality')) queueSave()
+})
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) flush() })
+window.addEventListener('pagehide',flush)
+window.addEventListener('pageshow',event=>{if(event.persisted && !project) gallery()})
+gallery()

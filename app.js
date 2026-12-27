@@ -9,33 +9,18 @@ function toast(message, duration=3000) {
   $('output').hidden = false
   timer = setTimeout(() => $('output').hidden = true, duration)
 }
-function ask(title, message, action) {
+function ask(title, message, action, confirmLabel='Confirm') {
+  $('#projectName').hidden=true
   $('h2').textContent = title
   $('dialog p').textContent = message
   $('#cancel').hidden = !action
-  $('#ok').textContent = action ? 'Start over' : 'Done'
+  $('#ok').textContent = action ? confirmLabel : 'Done'
   $('#ok').onclick = () => { dialog.close(); action?.() }
   dialog.showModal()
 }
-$('#info').onclick = () => ask('pixur · v1.6','Choose 2–20 photos. Explore six creative templates in Layout. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Filters, tap a photo to adjust its colors or apply its settings to all photos. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then export your collage to download or share it. Photos stay on this device. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
+$('#info').onclick = () => ask('pixur · v1.7','Choose 2–20 photos. Explore six creative templates in Layout. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Filters, tap a photo to adjust its colors or apply its settings to all photos. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then export your collage to download or share it. Projects save automatically in this browser. Tap the project name to save now. Clearing site data removes projects. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
 $('#cancel').onclick = () => dialog.close()
 dialog.onclick = e => { if (e.target === dialog) dialog.close() }
-$('#reset').onclick = () => ask('Start over?', 'This clears the current collage. Your original photos stay untouched.', () => {
-  stopGesture()
-  layers=newLayers()
-  bounds.clear()
-  overlay.width=1
-  discardUndo()
-  buffer.width=1
-  backdrop = null
-  photos = []
-  $('#kinds').children[0].click()
-  $('#tabs').children[0].click()
-  selected = -1
-  canvas.width = 1
-  $('#editor').hidden = true
-  $('#welcome').hidden = false
-})
 function options(id, values, initial, change) {
   const row = $(id)
   for (const value of values) {
@@ -368,6 +353,7 @@ async function decode(file, limit) {
     photo.width = Math.max(1,Math.round(img.naturalWidth*scale))
     photo.height = Math.max(1,Math.round(img.naturalHeight*scale))
     photo.getContext('2d').drawImage(img,0,0,photo.width,photo.height)
+    sources.set(photo,{file,limit})
     return photo
   } finally { URL.revokeObjectURL(url) }
 }
@@ -388,12 +374,13 @@ picker.onchange = async () => {
   $('output').hidden = true
   if (photos.length + batch.length < 2) return toast('Choose at least two readable photos')
   if (batch.length !== list.length) toast('Some photos could not open. Try JPEG or PNG.')
+  if (!photos.length) beginProject()
   photos.push(...batch)
   $('#editor').hidden = false
   $('#welcome').hidden = true
   $('#add').disabled = photos.length === 20
-  $('#count').textContent = photos.length+' photos'
   arrange()
+  queueSave(0)
 }
 
 // Partition horizontal or vertical strips, weighting by natural aspect for Mosaic.
