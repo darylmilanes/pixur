@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 320">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#987df9"/><stop offset=".55" stop-color="#ff949f"/><stop offset="1" stop-color="#ffcc7b"/></linearGradient>
+<linearGradient id="sea" x2=".2" y2="1"><stop stop-color="#23e2dc"/><stop offset="1" stop-color="#2451bc"/></linearGradient>
+<clipPath id="frame"><rect x="32" y="26" width="197" height="266" rx="18"/><rect x="237" y="26" width="133" height="130" rx="18"/><rect x="237" y="164" width="133" height="128" rx="18"/></clipPath></defs>
+<g transform="rotate(-5 200 160)">
+<rect x="21" y="15" width="360" height="288" rx="26" fill="white" stroke="#e6e1db"/>
+<g clip-path="url(#frame)">
+<path fill="url(#sky)" d="M0 0H233V186H0Z"/>
+<circle cx="147" cy="128" r="46" fill="#ffedac"/>
+<path fill="#b761a3" d="M0 194L80 136 122 164 192 119 240 162V200Z"/>
+<path fill="#6143aa" d="M0 118L61 141 142 191 240 150V220H0Z"/>
+<path fill="url(#sea)" d="M0 190H233V320H0Z"/>
+<path fill="#ffbb9b" d="M102 191h90l-56 5 36 3-52 4 44 4-30 5 20 4-12 13 2-13-24-4 14-5-30-5 25-5Z"/>
+<path fill="#312765" d="M0 158Q75 176 99 224L47 231Q120 237 158 266L240 247V320H0Z"/>
+<path stroke="#483170" fill="none" stroke-width="2" d="M68 99q8-3 13 4 3-8 12-8m5-12q6 0 8 4 2-6 8-6"/>
+<path fill="url(#sea)" d="M233 0H400V160H233Z"/>
+<path fill="#fff2c5" d="M233 133Q283 137 308 78T400 59V0H233Z"/>
+<path fill="#167470" d="M233 121Q290 118 294 70T400 46V0H233Z"/>
+<path stroke="white" d="M321 123l11-13" stroke-width="5" stroke-linecap="round"/>
+<path fill="#95cbff" d="M233 160H400V320H233Z"/>
+<path fill="#ffbd75" d="M233 278L300 241 400 225V320H233Z"/>
+<path fill="#fffaf0" d="M263 310V224H280V209H329V247H355V310Z"/>
+<path fill="#3364d7" d="M279 210a25 25 0 0 1 50 0ZM292 292V258a12 12 0 0 1 24 0V292Z"/>
+<path fill="#e2d6ee" d="M329 247H355V300H329Z"/>
+<circle cx="304" cy="225" r="5" fill="#483170"/>
+</g></g>
+<path d="M10 273Q-12 229 54 238T73 296Q42 311 37 284T127 244" stroke="#fcfaf7" stroke-width="2" fill="none" stroke-dasharray="5 5"/>
+<path fill="white" d="M112 239L158 227 132 261 129 246 147 234 125 243Z"/>
+</svg>

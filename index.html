@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#faf9f7"><title>pixur · Collage maker</title>
+<link rel="icon" href="favicon.ico"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script></head>
+<body>
+<header><strong><img src="icon-192.png" alt="">pixur</strong><button id="info" aria-label="About Pixur">?</button></header>
+<main>
+<section id="welcome">
+<img class="scene" src="travel.svg" alt="A sunset, an island and a mountain lake arranged in a collage">
+<h1>Your trip, <em>in one frame.</em></h1>
+<p>Choose 2–20 photos and Pixur will find<br> a layout that fits them.</p>
+<button class="primary" id="choose"><span>＋</span> Choose photos</button>
+<small>Photos stay on this device</small>
+</section>
+<input hidden type="file" multiple accept="image/*" id="files">
+<section hidden id="editor">
+<div class="bar"><button id="reset">Start over</button><b id="count"></b><button id="add">＋ Add</button></div>
+<div id="stage"><canvas id="art" aria-label="Collage preview"></canvas></div>
+<p id="hint">Tap two photos to swap them</p>
+<div class="panel">
+<div class="row" id="layouts"></div>
+<div class="row" id="ratios"></div>
+<label>Spacing <input type="range" min="0" max="30" value="8" id="gap"></label>
+<div class="row" id="formats"></div>
+<button class="primary" id="save">↓ Save collage</button>
+</div></section>
+</main>
+<dialog><h2></h2><p></p><div class="row"><button id="cancel">Cancel</button><button id="ok" class="primary">OK</button></div></dialog>
+<output hidden></output>
+</body></html>
