@@ -17,10 +17,11 @@ function ask(title, message, action) {
   $('#ok').onclick = () => { dialog.close(); action?.() }
   dialog.showModal()
 }
-$('#info').onclick = () => ask('pixur · v1.0','Choose 2–20 photos. Smart compares layouts to reduce cropping. Tap two frames to swap them, then save your collage before leaving. Photos stay on this device. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
+$('#info').onclick = () => ask('pixur · v1.1','Choose 2–20 photos. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Tap two frames to swap them, then save your collage before leaving. Photos stay on this device. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
 $('#cancel').onclick = () => dialog.close()
 dialog.onclick = e => { if (e.target === dialog) dialog.close() }
 $('#reset').onclick = () => ask('Start over?', 'This clears the current collage. Your original photos stay untouched.', () => {
+  stopGesture()
   photos = []
   selected = -1
   canvas.width = 1
@@ -120,6 +121,7 @@ function strips(images, rows, vertical, weighted, start=0) {
   })
 }
 function arrange() {
+  if (photos.length) stopGesture()
   selected = -1
   if (!photos.length) return
   const n = photos.length
@@ -147,39 +149,161 @@ function arrange() {
   }
   draw()
 }
+// Store the focal point in source coordinates so edits travel with the photo.
+const edits = new WeakMap()
+const clamp = (n,min,max) => Math.max(min,Math.min(max,n))
+function edit(photo) {
+  if (!edits.has(photo)) edits.set(photo,{x:.5,y:.5,z:1})
+  return edits.get(photo)
+}
+function box(i) {
+  const [x,y,w,h] = frames[i]
+  const gap = Math.round(Number($('#gap').value)*Math.min(canvas.width,canvas.height)/500)
+  const left = Math.round(x*(canvas.width-gap))+gap
+  const top = Math.round(y*(canvas.height-gap))+gap
+  return {
+    left, top,
+    width: Math.round((x+w)*(canvas.width-gap))-left,
+    height: Math.round((y+h)*(canvas.height-gap))-top
+  }
+}
+function source(i,z=edit(photos[i]).z) {
+  const p = photos[i], b = box(i), state = edit(p)
+  const scale = Math.max(b.width/p.width,b.height/p.height)*z
+  const w = Math.min(1,b.width/scale/p.width)
+  const h = Math.min(1,b.height/scale/p.height)
+  return {w,h,x:clamp(state.x-w/2,0,1-w),y:clamp(state.y-h/2,0,1-h)}
+}
+function paint(i) {
+  const p = photos[i], b = box(i), s = source(i)
+  ctx.drawImage(p,s.x*p.width,s.y*p.height,s.w*p.width,s.h*p.height,
+    b.left,b.top,b.width,b.height)
+  if (selected===i) {
+    ctx.lineWidth = Math.max(5,Math.round(canvas.width/160))
+    const d = ctx.lineWidth/2
+    ctx.strokeStyle = '#8044ff'
+    ctx.strokeRect(b.left+d,b.top+d,b.width-2*d,b.height-2*d)
+  }
+}
+function controls() {
+  $('#crop').hidden = selected<0
+  $('#hint').textContent = selected<0 ? 'Drag to position · Pinch to zoom · Tap to select'
+    : 'Tap another photo to swap · Done to finish'
+  if (selected>=0) $('#zoom').value = edit(photos[selected]).z
+}
 function draw() {
   ctx.fillStyle = 'white'
   ctx.fillRect(0,0,canvas.width,canvas.height)
-  const gap = Number($('#gap').value)*Math.min(canvas.width,canvas.height)/500
-  frames.forEach(([x,y,w,h],i) => {
-    const p = photos[i]
-    const X = Math.round(x*(canvas.width-gap))+gap
-    const Y = Math.round(y*(canvas.height-gap))+gap
-    const W = Math.round((x+w)*(canvas.width-gap))-X
-    const H = Math.round((y+h)*(canvas.height-gap))-Y
-    const scale = Math.max(W/p.width,H/p.height)
-    ctx.drawImage(p,(p.width-W/scale)/2,(p.height-H/scale)/2,W/scale,H/scale,X,Y,W,H)
-    if(i===selected) {
-      ctx.strokeStyle='#8044ff'
-      ctx.lineWidth=15
-      ctx.strokeRect(X+8,Y+8,W-16,H-16)
+  frames.forEach((_,i)=>paint(i))
+  controls()
+}
+const touches = new Map()
+let gesture, pending = 0
+function stopGesture() {
+  touches.clear()
+  gesture = null
+  cancelAnimationFrame(pending)
+  pending = 0
+}
+function refresh() {
+  if (!pending) pending = requestAnimationFrame(()=>{
+    pending = 0
+    if (selected>=0) {
+      paint(selected)
+      $('#zoom').value = edit(photos[selected]).z
     }
   })
-  $('#hint').textContent = selected<0?'Tap two photos to swap them':'Tap another photo to swap, or tap again to cancel'
 }
-canvas.onclick = e => {
-  const rect = canvas.getBoundingClientRect()
-  const x = (e.clientX-rect.left)/rect.width, y = (e.clientY-rect.top)/rect.height
-  const i = frames.findIndex(([a,b,w,h])=>x>=a && x<=a+w && y>=b && y<=b+h)
-  if(i<0) return
-  if(selected<0) selected=i
-  else {
-    ;[photos[selected],photos[i]]=[photos[i],photos[selected]]
-    selected=-1
+function position(e) {
+  const r = canvas.getBoundingClientRect()
+  return {x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height}
+}
+function measure() {
+  const [a,b=a] = touches.values()
+  return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
+}
+function begin(i,tap) {
+  const b = box(i), s = source(i), m = measure()
+  gesture = {i,tap,b,m,z:edit(photos[i]).z,
+    anchorX:s.x+(m.x-b.left)*s.w/b.width,
+    anchorY:s.y+(m.y-b.top)*s.h/b.height}
+}
+function select(i) {
+  const old = selected
+  selected = i
+  if (old>=0 && old!==i) paint(old)
+  if (i>=0) paint(i)
+  controls()
+}
+canvas.onpointerdown = e => {
+  if (e.button!==0 || touches.size>=2) return
+  const point = position(e)
+  const i = gesture ? gesture.i : frames.findIndex((_,j)=>{
+    const b = box(j)
+    return point.x>=b.left && point.x<b.left+b.width && point.y>=b.top && point.y<b.top+b.height
+  })
+  if (i<0) return
+  canvas.setPointerCapture(e.pointerId)
+  touches.set(e.pointerId,point)
+  begin(i,touches.size===1)
+  if (touches.size===2) select(i)
+}
+canvas.onpointermove = e => {
+  if (!touches.has(e.pointerId)) return
+  touches.set(e.pointerId,position(e))
+  const {i,b,m,z,anchorX,anchorY} = gesture
+  const now = measure()
+  if (gesture.tap) {
+    if (Math.hypot(now.x-m.x,now.y-m.y)<5*canvas.width/canvas.getBoundingClientRect().width) return
+    gesture.tap = false
+    select(i)
   }
-  draw()
+  const state = edit(photos[i])
+  state.z = clamp(z*now.d/m.d,1,5)
+  const {w,h} = source(i)
+  state.x = clamp(anchorX+(.5-(now.x-b.left)/b.width)*w,w/2,1-w/2)
+  state.y = clamp(anchorY+(.5-(now.y-b.top)/b.height)*h,h/2,1-h/2)
+  refresh()
 }
+canvas.onpointerup = e => {
+  if (!touches.delete(e.pointerId)) return
+  const {i,tap} = gesture
+  if (touches.size) return begin(i,false)
+  gesture = null
+  if (!tap) return
+  if (selected<0) select(i)
+  else {
+    const other = selected
+    selected = -1
+    const temp = photos[other]
+    photos[other] = photos[i]
+    photos[i] = temp
+    paint(i)
+    paint(other)
+    controls()
+  }
+}
+canvas.onpointercancel = canvas.onlostpointercapture = e => {
+  if (touches.has(e.pointerId)) { stopGesture(); draw() }
+}
+$('#zoom').oninput = e => {
+  if (selected<0) return
+  stopGesture()
+  const state = edit(photos[selected])
+  state.z = Number(e.target.value)
+  const s = source(selected)
+  state.x = s.x+s.w/2
+  state.y = s.y+s.h/2
+  refresh()
+}
+$('#center').onclick = () => {
+  stopGesture()
+  if (selected>=0) edits.delete(photos[selected])
+  refresh()
+}
+$('#done').onclick = () => { stopGesture(); select(-1) }
 $('#save').onclick = () => {
+  stopGesture()
   selected=-1
   draw()
   const jpg = format==='JPEG'

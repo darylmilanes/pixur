@@ -28,3 +28,12 @@ input{flex:1;accent-color:#6936dc}
 dialog{border:0;border-radius:22px;width:min(90%,360px);padding:24px;color:inherit}
 dialog::backdrop{background:#17142266}h2{margin:0 0 12px}
 output{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;padding:12px 18px;background:#24212f;color:white;border-radius:15px;pointer-events:none}
+canvas{touch-action:none;user-select:none;-webkit-touch-callout:none}
+#tools{height:76px;display:flex;flex-direction:column;justify-content:center;max-width:460px;margin:auto}
+#hint{margin:3px 0;font-size:12px}
+#crop{display:flex;align-items:center;gap:6px}
+#crop label{flex:1;min-width:0}
+#zoom{min-width:0;width:100%;height:36px}
+#crop button{font-size:13px;padding:10px}
+#done{background:#6535d9;color:white}
+#stage{height:clamp(195px,calc(100dvh - 482px),610px)}
