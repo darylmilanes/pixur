@@ -4,7 +4,7 @@
 <meta name="theme-color" content="#faf9f7"><title>pixur · Collage maker</title>
 <link rel="icon" href="favicon.ico"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css">
-<script defer src="templates.js"></script><script defer src="filters.js"></script><script defer src="app.js"></script><script defer src="projects.js"></script></head>
+<script defer src="templates.js"></script><script defer src="filters.js"></script><script defer src="archive.js"></script><script defer src="app.js"></script><script defer src="projects.js"></script></head>
 <body>
 <header><strong><img src="icon-192.png" alt="">pixur</strong><button id="info" aria-label="About Pixur">?</button></header>
 <main>
@@ -30,6 +30,10 @@
 <div class="settings" id="layoutPanel">
 <div class="row" id="layouts"></div>
 <div class="row" id="ratios"></div>
+<div class="row" id="pageTools">
+<button id="fewer" aria-label="Remove slide">−</button><b id="pages">Single</b><button id="more" aria-label="Add slide">＋</button>
+<button id="preview">Preview</button>
+</div>
 </div>
 <div class="settings" id="backgroundPanel" hidden>
 <div class="row" id="backgrounds"></div>
@@ -63,6 +67,7 @@
 <dialog id="exportPanel" aria-labelledby="exportTitle">
 <div class="row"><h2 id="exportTitle">Export collage</h2><button id="dismiss" aria-label="Close export">×</button></div>
 <div class="row" id="formats"></div>
+<div id="slideExport" hidden><div class="row"><button id="backSlide">‹</button><b id="slideNumber"></b><button id="forwardSlide">›</button></div><button id="zipSlides">Download all · ZIP</button></div>
 <b>Longest edge</b>
 <div class="row" id="sizes"></div>
 <label id="jpegSettings">Quality <input id="quality" type="range" min="50" max="100" value="94"><b id="percent">94%</b></label>
@@ -71,4 +76,5 @@
 <small id="shareNote"></small>
 </dialog>
 <output hidden></output>
+<dialog id="viewer"><div id="strip"></div><div class="row"><button id="prev">‹</button><b id="pageIndex"></b><button id="next">›</button><button id="closeView">Done</button></div></dialog>
 </body></html>

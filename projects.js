@@ -66,8 +66,8 @@ function beginProject() {
 }
 function thumbnail() {
   const thumb=document.createElement('canvas')
-  thumb.width=Math.round(200*Math.min(1,ratio))
-  thumb.height=Math.round(200/Math.max(1,ratio))
+  thumb.width=Math.round(200*Math.min(1,ratio*slides))
+  thumb.height=Math.round(200/Math.max(1,ratio*slides))
   const c=thumb.getContext('2d')
   const old=selected
   if (old>=0) { selected=-1; paint(old) }
@@ -89,7 +89,7 @@ function snapshot() {
     return {key:src.key,limit:src.limit,crop:{...edit(photo)},grade:{...grade(photo)}}
   })
   const record={...project,updated:Date.now(),thumbnail:thumbnail(),items,
-    frames,layout,ratio,background,direction,solid,blend,ink,format,edge,
+    frames,layout,ratio,slides,background,direction,solid,blend,ink,format,edge,
     layers:JSON.parse(JSON.stringify(layers)),quality:quality.value,
     gap:$('#gap').value,border:$('#border').value,corners:$('#corners').value}
   return {record,added}
@@ -129,6 +129,8 @@ function chooseOption(id,value) {
 }
 function applySettings(record) {
   // Update controls before attaching photos, avoiding intermediate renders.
+  slides=record?.slides??1
+  updateSlides()
   layout=record?.layout??'Smart'
   ratio=record?.ratio??.8
   markChoice('#layouts',layout)
@@ -168,8 +170,7 @@ async function resumeProject(id) {
     applySettings(record)
     frames=record.frames
     photos=batch
-    canvas.width=Math.round(2400*Math.min(1,ratio))
-    canvas.height=Math.round(2400/Math.max(1,ratio))
+    resizeScene()
     draw()
     project={id,name:record.name,revision:record.revision}
     $('#count').textContent=project.name

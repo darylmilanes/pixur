@@ -1,6 +1,6 @@
 'use strict'
 const $ = s => document.querySelector(s)
-const canvas = $('#art'), ctx = canvas.getContext('2d')
+let canvas = $('#art'), ctx = canvas.getContext('2d')
 const picker = $('#files'), dialog = $('dialog')
 let photos = [], frames = [], selected = -1, layout = 'Smart', ratio = 4/5, format = 'JPEG', timer
 function toast(message, duration=3000) {
@@ -11,14 +11,14 @@ function toast(message, duration=3000) {
 }
 function ask(title, message, action, confirmLabel='Confirm') {
   $('#projectName').hidden=true
-  $('h2').textContent = title
+  $('dialog h2').textContent = title
   $('dialog p').textContent = message
   $('#cancel').hidden = !action
   $('#ok').textContent = action ? confirmLabel : 'Done'
   $('#ok').onclick = () => { dialog.close(); action?.() }
   dialog.showModal()
 }
-$('#info').onclick = () => ask('pixur · v1.7','Choose 2–20 photos. Explore six creative templates in Layout. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Filters, tap a photo to adjust its colors or apply its settings to all photos. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then export your collage to download or share it. Projects save automatically in this browser. Tap the project name to save now. Clearing site data removes projects. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
+$('#info').onclick = () => ask('pixur · v1.8','Choose 2–20 photos. Explore six creative templates in Layout. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Filters, tap a photo to adjust its colors or apply its settings to all photos. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then export your collage to download or share it. Projects save automatically in this browser. Tap the project name to save now. Clearing site data removes projects. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
 $('#cancel').onclick = () => dialog.close()
 dialog.onclick = e => { if (e.target === dialog) dialog.close() }
 function options(id, values, initial, change) {
@@ -38,6 +38,122 @@ function options(id, values, initial, change) {
   }
   row.querySelector('.active').click()
 }
+let slides=1, currentSlide=0, zipJob=0
+function updateSlides() {
+  $('#pages').textContent=slides===1?'1 slide':slides+' slides'
+  $('#more').disabled=slides>=10
+  $('#fewer').disabled=slides<=1
+  $('#slideExport').hidden=slides===1
+  currentSlide=0
+}
+function changeSlides(delta) {
+  slides=clamp(slides+delta,1,10)
+  updateSlides()
+  arrange()
+  queueSave()
+}
+$('#more').onclick=()=>changeSlides(1)
+$('#fewer').onclick=()=>changeSlides(-1)
+function resizeScene() {
+  const aspect=ratio*slides
+  canvas.width=Math.round(2400*Math.min(1,aspect))
+  canvas.height=Math.round(2400/Math.max(1,aspect))
+}
+function slideGuides() {
+  if(slides===1) return
+  pen.save()
+  pen.strokeStyle='#fff'
+  pen.shadowBlur=4
+  pen.shadowColor='#202031'
+  pen.lineWidth=2
+  pen.setLineDash([9,6])
+  for(let i=1;i<slides;i++){
+    const x=overlay.width*i/slides
+    pen.beginPath();pen.moveTo(x,0);pen.lineTo(x,overlay.height);pen.stroke()
+  }
+  pen.restore()
+}
+// The viewport is a single tile, while positions remain in panorama coordinates.
+function renderTile(output,width,height,index) {
+  const previous=canvas,context=ctx,selection=selected
+  output.width=width
+  output.height=height
+  try {
+    canvas={width:width*slides,height}
+    ctx=output.getContext('2d')
+    ctx.save()
+    ctx.translate(-index*width,0)
+    selected=-1
+    fillBackground()
+    for(const i of drawOrder()) {
+      const b=box(i)
+      const margin=Math.hypot(b.width,b.height)
+      if(b.left+margin*2>=index*width && b.left-margin<=(index+1)*width) paint(i,true)
+    }
+    drawLettering(ctx,width*slides,height)
+    ctx.restore()
+  } finally {canvas=previous;ctx=context;selected=selection}
+}
+function drawOrder(){ return frames.map((_,i)=>i) }
+const viewer=$('#viewer'), strip=$('#strip')
+function pageLabel(){
+  $('#pageIndex').textContent=(Math.round(strip.scrollLeft/Math.max(1,strip.clientWidth))+1)+' / '+slides
+}
+strip.onscroll=pageLabel
+$('#preview').onclick=()=>{
+  stopGesture()
+  strip.replaceChildren()
+  for(let i=0;i<slides;i++) {
+    const image=document.createElement('canvas')
+    renderTile(image,Math.round(720*Math.min(1,ratio)),Math.round(720/Math.max(1,ratio)),i)
+    strip.append(image)
+  }
+  viewer.showModal()
+  strip.scrollLeft=0
+  pageLabel()
+}
+$('#prev').onclick=()=>strip.scrollBy({left:-strip.clientWidth,behavior:'smooth'})
+$('#next').onclick=()=>strip.scrollBy({left:strip.clientWidth,behavior:'smooth'})
+$('#closeView').onclick=()=>viewer.close()
+viewer.onclose=()=>strip.replaceChildren()
+$('#backSlide').onclick=()=>{currentSlide=(currentSlide+slides-1)%slides;prepareExport()}
+$('#forwardSlide').onclick=()=>{currentSlide=(currentSlide+1)%slides;prepareExport()}
+function slideName(i){return 'pixur-'+String(i+1).padStart(2,'0')+(format==='JPEG'?'.jpg':'.png')}
+function saveBlob(blob,name,parent=document.body) {
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(blob)
+  a.download=name
+  parent.append(a)
+  a.click()
+  a.remove()
+  setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}
+$('#zipSlides').onclick=async()=>{
+  invalidateExport()
+  const job=++zipJob, entries=[]
+  const zip=$('#zipSlides')
+  zip.disabled=true
+  const width=Math.round(edge*Math.min(1,ratio)),height=Math.round(edge/Math.max(1,ratio))
+  try {
+    for(let i=0;i<slides;i++) {
+      if(job!==zipJob) return
+      details.textContent='Preparing slide '+(i+1)+' of '+slides
+      const blob=await new Promise(resolve=>encodeCollage(width,height,format==='JPEG'?'image/jpeg':'image/png',quality.value/100,resolve,i))
+      if(!blob) throw Error('No image')
+      entries.push([slideName(i),blob])
+    }
+    if(job!==zipJob) return
+    const archive=await pack(entries)
+    if(job!==zipJob) return
+    readyFile={blob:archive,filename:'pixur-slides.zip'}
+    download.disabled=false
+    download.textContent='Save ZIP'
+    details.textContent=slides+' slides · '+(archive.size/1e6).toFixed(2)+' MB'
+  } catch {
+    if(job===zipJob) details.textContent='Try a smaller size or save individual slides.'
+  } finally { if(job===zipJob) zip.disabled=false }
+}
+
 options('#layouts',['Smart','Grid','Feature','Mosaic',...templates],'Smart',v => {layout=v; arrange()})
 options('#ratios',['1:1','4:5','9:16','3:2','16:9'],'4:5',v => {
   const [w,h] = v.split(':')
@@ -99,7 +215,7 @@ function newLayers() {
 let layers=newLayers(), active=layers.Destination, editingText=false, textDrag=null
 const bounds=new Map()
 function renderText() {
-  if (!Object.values(layers).some(item=>item.value.trim())) {
+  if (slides===1 && !Object.values(layers).some(item=>item.value.trim())) {
     bounds.clear()
     overlay.hidden=true
     overlay.width=1
@@ -114,6 +230,7 @@ function renderText() {
   pen.clearRect(0,0,w,h)
   bounds.clear()
   drawLettering(pen,w,h,bounds)
+  slideGuides()
 }
 function drawLettering(pen,w,h,hitBoxes) {
   const unit=Math.min(w,h)/100
@@ -301,10 +418,10 @@ for (const id of ['#gap','#border','#corners']) {
 let backdrop
 function blurredPhoto() {
   const p=photos[0]
-  if (backdrop?.photo===p && backdrop.ratio===ratio) return backdrop.image
+  if (backdrop?.photo===p && backdrop.ratio===ratio*slides) return backdrop.image
   const image=document.createElement('canvas')
-  image.width=Math.round(20*Math.min(1,ratio))
-  image.height=Math.round(20/Math.max(1,ratio))
+  image.width=Math.round(20*Math.min(1,ratio*slides))
+  image.height=Math.max(2,Math.round(20/Math.max(1,ratio*slides)))
   const c=image.getContext('2d'), w=image.width, h=image.height
   const scale=Math.max(w/p.width,h/p.height)
   c.fillStyle='#fff'
@@ -321,7 +438,7 @@ function blurredPhoto() {
     }
   }
   c.putImageData(pixels,0,0)
-  backdrop={photo:p,ratio,image}
+  backdrop={photo:p,ratio:ratio*slides,image}
   return image
 }
 function fillBackground() {
@@ -414,10 +531,22 @@ function arrange() {
   selected = photos.length && filtering ? Math.max(0,selected) : -1
   if (!photos.length) return
   const n = photos.length
-  canvas.width = Math.round(2400*Math.min(1,ratio))
-  canvas.height = Math.round(2400/Math.max(1,ratio))
+  resizeScene()
+  const aspect=ratio*slides
+  if (slides>1 && layout==='Smart') {
+    // Offset internal seams in alternating rows to carry images across swipes.
+    const rows=Math.min(4,Math.max(1,Math.round(Math.sqrt(n/aspect))))
+    frames=[]
+    for(let r=0;r<rows;r++) {
+      const count=Math.floor(n/rows)+(r<n%rows?1:0)
+      const edge=i=>i===0||i===count?i/count:(i+(r%2?-.21:.21))/count
+      for(let k=0;k<count;k++) frames.push([edge(k),r/rows,edge(k+1)-edge(k),1/rows])
+    }
+    draw()
+    return
+  }
   if (templates.includes(layout)) {
-    frames=compose(layout,photos,ratio)
+    frames=compose(layout,photos,aspect)
     draw()
     return
   }
@@ -434,7 +563,7 @@ function arrange() {
         let score = 0
         boxes.forEach(([x,y,w,h],i) => {
           const p = photos[i]
-          const crop = Math.abs(Math.log(w*ratio/h*p.height/p.width))
+          const crop = Math.abs(Math.log(w*aspect/h*p.height/p.width))
           score += crop + .32*Math.abs(Math.log(w*h*n)) + 30*Math.max(0,.1-Math.min(w,h))
         })
         if(score<best) { best=score; frames=boxes }
@@ -452,7 +581,7 @@ function edit(photo) {
 }
 function box(i) {
   const [x,y,w,h] = frames[i]
-  const gap = Math.round(Number($('#gap').value)*Math.min(canvas.width,canvas.height)/500)
+  const gap = Math.min(Math.floor(Math.min(w*canvas.width,h*canvas.height)*.55),Math.round(Number($('#gap').value)*Math.min(canvas.width,canvas.height)/500))
   const left = Math.round(x*(canvas.width-gap))+gap
   const top = Math.round(y*(canvas.height-gap))+gap
   const cell = {
@@ -630,26 +759,13 @@ $('#center').onclick = () => {
 $('#done').onclick = () => { stopGesture(); select(-1) }
 // Render from the working photos at the requested size. Reuse the surface to
 // avoid allocating another full-size canvas on memory-constrained phones.
-function encodeCollage(width,height,mime,quality,complete) {
+function encodeCollage(width,height,mime,quality,complete,index=currentSlide) {
   stopGesture()
-  const oldWidth=canvas.width, oldHeight=canvas.height, oldSelection=selected
+  const output=document.createElement('canvas')
   try {
-    selected=-1
-    canvas.width=1
-    canvas.height=height
-    canvas.width=width
-    fillBackground()
-    frames.forEach((_,i)=>paint(i,true))
-    drawLettering(ctx,width,height)
-    canvas.toBlob(complete,mime,quality)
-  } finally {
-    // toBlob takes its snapshot before returning, even with an async callback.
-    canvas.width=1
-    canvas.height=oldHeight
-    canvas.width=oldWidth
-    selected=oldSelection
-    draw()
-  }
+    renderTile(output,width,height,index)
+    output.toBlob(complete,mime,quality)
+  } finally { output.width=1 }
 }
 
 const exportPanel=$('#exportPanel'), quality=$('#quality')
@@ -657,6 +773,10 @@ const download=$('#download'), share=$('#share'), details=$('#details')
 let edge=2400, generation=0, exportTimer, readyFile=null
 function invalidateExport() {
   generation++
+  zipJob++
+  $('#zipSlides').disabled=false
+  download.textContent='Download'
+  $('#slideNumber').textContent='Slide '+(currentSlide+1)+' of '+slides
   clearTimeout(exportTimer)
   readyFile=null
   download.disabled=true
@@ -672,7 +792,7 @@ function prepareExport() {
   const dimensions=width+' × '+height+' px'
   const jpg=format==='JPEG'
   const mime=jpg?'image/jpeg':'image/png'
-  const filename='pixur-'+Date.now()+(jpg?'.jpg':'.png')
+  const filename=slides>1?slideName(currentSlide):'pixur-'+Date.now()+(jpg?'.jpg':'.png')
   details.textContent=dimensions+' · Preparing…'
   const fail=()=>{
     if(token===generation) details.textContent='Could not prepare this image. Try a smaller size or another format.'
@@ -728,13 +848,7 @@ exportPanel.onclick=e=>{
 exportPanel.onclose=()=>{ if(!exportPanel.open) invalidateExport() }
 download.onclick=()=>{
   if (!readyFile) return
-  const link=document.createElement('a')
-  link.href=URL.createObjectURL(readyFile.blob)
-  link.download=readyFile.filename
-  exportPanel.append(link)
-  link.click()
-  link.remove()
-  setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+  saveBlob(readyFile.blob,readyFile.filename,exportPanel)
 }
 share.onclick=async()=>{
   const item=readyFile
