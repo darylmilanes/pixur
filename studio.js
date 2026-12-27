@@ -1,5 +1,5 @@
 'use strict'
-let dragging=null, decal=-1, fontData='', guides=[]
+let dragging=null, fontData='', guides=[]
  
 function resetArrange(){
   dragging=null
@@ -77,68 +77,29 @@ function showGuides(){
   }
   pen.restore()
 }
-function startMove(e,p,index,item) {
+function startMove(e,p,index) {
   if(dragging) return
   canvas.setPointerCapture(e.pointerId)
-  if(item) {
-    decal=index
-    stickerTools()
-  } else select(index)
-  dragging={id:e.pointerId,index,item,x:p.x,y:p.y,
-    startX:item?item.x:frames[index][0],startY:item?item.y:frames[index][1]}
+  select(index)
+  dragging={id:e.pointerId,index,x:p.x,y:p.y,startX:frames[index][0],startY:frames[index][1]}
 }
 function moveLayer(e) {
   if(!dragging || e.pointerId!==dragging.id) return
   const d=dragging, p=position(e)
   guides=[]
   const x=d.startX+(p.x-d.x)/canvas.width,y=d.startY+(p.y-d.y)/canvas.height
-  if(d.item) {
-    d.item.x=clamp(snap(x,0),0,1)
-    d.item.y=clamp(snap(y,1),0,1)
-    renderText()
-  } else {
-    const f=frames[d.index]
-    f[0]=clamp(snap(x+f[2]/2,0)-f[2]/2,0,1-f[2])
-    f[1]=clamp(snap(y+f[3]/2,1)-f[3]/2,0,1-f[3])
-    customFrames=true
-    if(!pending) pending=requestAnimationFrame(()=>{pending=0;draw()})
-  }
+  const f=frames[d.index]
+  f[0]=clamp(snap(x+f[2]/2,0)-f[2]/2,0,1-f[2])
+  f[1]=clamp(snap(y+f[3]/2,1)-f[3]/2,0,1-f[3])
+  customFrames=true
+  if(!pending) pending=requestAnimationFrame(()=>{pending=0;draw()})
 }
 function finishMove(e) {
   if(dragging?.id===e.pointerId) { dragging=null; draw() }
   if(guides.length) {guides=[];renderText()}
 }
 const symbols=['✈','☀','♥','✦','★','●','■','▲','🌴','📍','🌊','🌸']
-for(const symbol of symbols) {
-  const btn=document.createElement('button')
-  btn.textContent=symbol
-  btn.onclick=()=>{
-    if(stickers.length>=30) return toast('Up to 30 stickers per project')
-    decal=stickers.push({symbol,x:.5,y:.5,size:12,color:'#ffffff'})-1
-    stickerTools()
-    renderText()
-    queueSave()
-  }
-  $('#symbols').append(btn)
-}
-function stickerTools(){
-  const item=stickers[decal]
-  for(const key of ['lastSymbol','topSymbol','removeSymbol','symbolSize']) $('#'+key).disabled=!item
-  $('#symbolColor').hidden=!item
-  if(!item) return
-  $('#symbolSize').value=item.size
-  swatches('#symbolColor',palette,item.color,value=>{item.color=value;queueSave()})
-}
-$('#symbolSize').oninput=e=>{stickers[decal].size=Number(e.target.value);renderText()}
-$('#lastSymbol').onclick=()=>{decal=(decal+stickers.length-1)%stickers.length;stickerTools();renderText()}
-function removeSticker(keep) {
-  const [item]=stickers.splice(decal,1)
-  if(keep) stickers.push(item)
-  decal=stickers.length-1
-  stickerTools();renderText();queueSave()
-}
-$('#topSymbol').onclick=()=>removeSticker(true)
-$('#removeSymbol').onclick=()=>removeSticker(false)
+// Legacy projects keep existing artwork.
 // Draw geometry directly so the core stickers do not depend on symbol fonts.
 function stamp(c,symbol,x,y,size) {
   const index=symbols.indexOf(symbol)
@@ -179,21 +140,9 @@ function stickerDraw(c,w,h,editing){
     c.font=size+'px sans-serif'
     c.fillStyle=item.color
     stamp(c,item.symbol,item.x*w,item.y*h,size)
-    if(editing && decorating && i===decal) {
-      c.strokeStyle='#895aff'
-      c.lineWidth=3
-      c.strokeRect(item.x*w-size*.55,item.y*h-size*.55,size*1.1,size*1.1)
-    }
+
   }
   c.restore()
-}
-function grabSticker(e,p){
-  for(let i=stickers.length-1;i>=0;i--) {
-    const s=stickers[i], radius=Math.min(canvas.width,canvas.height)*s.size*.006
-    if(Math.abs(s.x*canvas.width-p.x)<radius && Math.abs(s.y*canvas.height-p.y)<radius){
-      startMove(e,p,i,s);renderText();return
-    }
-  }
 }
 const effects=['Shadow','Plain','Outline','Glow']
 $('#textEffect').onclick=()=>{

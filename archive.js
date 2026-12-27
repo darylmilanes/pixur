@@ -83,7 +83,7 @@ async function restoreBackup(file) {
   const inRange=(n,a,b)=>Number.isFinite(n)&&n>=a&&n<=b
   const validColor=c=>typeof c==='string' && /^#[0-9a-f]{6}$/i.test(c)
   check(version===1 && typeof r.name==='string' && r.name.length<=100)
-  check(Array.isArray(r.items)&&inRange(r.items.length,2,20)&&r.frames.length===r.items.length)
+  check(Array.isArray(r.items)&&inRange(r.items.length,1,20)&&r.frames.length===r.items.length)
   check(inRange(r.ratio,1/3,3)&&Number.isInteger(r.slides??1)&&inRange(r.slides??1,1,10))
   check(['Smart','Grid','Feature','Mosaic',...templates].includes(r.layout))
   check(['Solid','Gradient','Blur'].includes(r.background)&&validColor(r.solid)&&validColor(r.ink))

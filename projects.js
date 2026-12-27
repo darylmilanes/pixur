@@ -145,7 +145,6 @@ function applySettings(record) {
   order=record?.order??[]
   customFrames=!!record?.customFrames
   stickers=record?.stickers??[]
-  decal=stickers.length-1
   stars()
   ratio=record?.ratio??.8
   markChoice('#layouts',layout)
@@ -178,7 +177,7 @@ async function resumeProject(id) {
       toast('Opening photo '+(batch.length+1)+' of '+record.items.length)
       const file=await readStore('photos',[id,item.key])
       const photo=await decode(file,item.limit)
-      sources.set(photo,{key:item.key,limit:item.limit})
+      sources.set(photo,{key:item.key,limit:item.limit,file,stored:true})
       edits.set(photo,item.crop)
       grades.set(photo,item.grade)
       batch.push(photo)

@@ -1,6 +1,8 @@
 'use strict'
 // Every action glyph shares the same rounded 24-unit stroke grid.
 const paths={
+  trash:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+  replace:'M3 9V5a2 2 0 0 1 2-2h13l-3 3m3-3-3-3M21 15v4a2 2 0 0 1-2 2H6l3-3m-3 3 3 3M3 16l5-5 4 4 4-5 5 5M14 8h.1',
   down:'M6 9l6 6 6-6',left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',
   plus:'M5 12h14M12 5v14',minus:'M5 12h14',close:'M6 6l12 12M6 18 18 6',
   star:'M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.4L12 17.7l-5.8 3.1 1.1-6.4-4.7-4.6 6.5-.9Z',
@@ -39,7 +41,7 @@ function ask(title, message, action, confirmLabel='Confirm') {
   $('#ok').onclick = () => { dialog.close(); action?.() }
   dialog.showModal()
 }
-$('#info').onclick = () => ask('pixur · v2.1','Choose 2–20 photos. In Layout, use + to add up to 10 slides. Smart connects photos across slides. Swipe in Preview. Choose orientation for the slide shape or slide flow for the swipe direction. Use the tool dropdown to arrange frames or add stickers. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Filters, tap a photo to adjust its colors or apply its settings to all photos. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then export your collage to save or share it. Projects save automatically in this browser. Tap the project name to save now. Clearing site data removes projects. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
+$('#info').onclick = () => ask('pixur · v2.2','Choose 2–20 photos. In Layout, use + to add up to 10 slides. Smart connects photos across slides. Swipe in Preview. Choose orientation for the slide shape or slide flow for the swipe direction. In Layout, drag the white handles to resize neighboring cells. Hold a photo and drag it onto another to swap. Tap a photo to replace or remove it. Smart compares layouts to reduce cropping. Drag to position a photo. Pinch or use Zoom to crop. Use Background for colors, gradients or blur. Frame controls spacing, borders and corners. In Filters, tap a photo to adjust its colors or apply its settings to all photos. In Text, choose a layer, type and drag it into place. Tap two frames to swap them, then export your collage to save or share it. Projects save automatically in this browser. Tap the project name to save now. Clearing site data removes projects. To install on iPhone, open Safari’s Share menu and choose Add to Home Screen.')
 $('#cancel').onclick = () => dialog.close()
 dialog.onclick = e => { if (e.target === dialog) dialog.close() }
 function options(id, values, initial, change) {
@@ -59,7 +61,7 @@ function options(id, values, initial, change) {
   }
   row.querySelector('.active').click()
 }
-let customFrames=false,order=[],transforms=[],stickers=[],arranging=false,decorating=false
+let customFrames=false,order=[],transforms=[],stickers=[],arranging=false,layoutMode=true
 let vertical=false
 function sceneAspect(){return vertical?ratio/slides:ratio*slides}
 let slides=1, currentSlide=0, zipJob=0
@@ -431,9 +433,9 @@ $('#undoGrade').onclick=()=>{
   discardUndo()
   draw()
 }
-options('#tabs',['Layout','Background','Frame','Text','Filters','Arrange','Stickers'],'Layout',tab=>{
+options('#tabs',['Layout','Background','Frame','Text','Filters','Arrange'],'Layout',tab=>{
   arranging=tab==='Arrange'
-  decorating=tab==='Stickers'
+  layoutMode=tab==='Layout'
   filtering=tab==='Filters'
   editingText=tab==='Text'
   if(photos.length) {
@@ -444,8 +446,8 @@ options('#tabs',['Layout','Background','Frame','Text','Filters','Arrange','Stick
       if(start<0 || start+btn.offsetWidth>tabs.clientWidth) tabs.scrollLeft+=start-8
     }
   }
-  if (photos.length) { stopGesture(); select(filtering||arranging ? Math.max(0,selected) : -1);stickerTools();renderText() }
-  for (const name of ['Layout','Background','Frame','Text','Filters','Arrange','Stickers']) {
+  if (photos.length) { stopGesture(); select(filtering||arranging ? Math.max(0,selected) : -1);renderText() }
+  for (const name of ['Layout','Background','Frame','Text','Filters','Arrange']) {
     $('#'+name.toLowerCase()+'Panel').hidden = tab!==name
   }
 })
@@ -603,6 +605,7 @@ function arrange() {
   const n = photos.length
   resizeScene()
   const aspect=sceneAspect()
+  if(n===1) {frames=[[0,0,1,1]]; draw(); return}
   if (slides>1 && layout==='Smart') {
     // Offset internal seams in alternating rows to carry images across swipes.
     const rows=Math.min(n,4,Math.max(1,Math.round(Math.sqrt(vertical?n*aspect:n/aspect))))
@@ -701,7 +704,7 @@ function paint(i,full=false,preview=false) {
     ctx.scale(t.flipX?-1:1,t.flipY?-1:1)
     ctx.translate(-x-w/2,-y-h/2)
   }
-  drawPhoto(ctx,p,s,b,preview||!!dragging)
+  drawPhoto(ctx,p,s,b,preview||!!dragging||!!dividerDrag)
   if (border) {
     ctx.lineWidth=2*border
     ctx.strokeStyle=ink
@@ -717,11 +720,12 @@ function paint(i,full=false,preview=false) {
   ctx.restore()
 }
 function controls() {
+  requestDividers()
+  $('#deletePhoto').disabled=photos.length<2
   $('#crop').hidden = filtering || arranging || selected<0
   if(arranging) { studioPanel(); $('#hint').textContent='Drag photos to move · Choose a layout to reset'; return }
-  if(decorating) { $('#hint').textContent='Tap a sticker to add it · Drag to position'; return }
   if (filtering) return filterControls()
-  $('#hint').textContent = editingText ? 'Drag text to position it · Clear removes the selected text' : selected<0 ? 'Drag to position · Pinch to zoom · Tap to select'
+  $('#hint').textContent = editingText ? 'Drag text to position it · Clear removes the selected text' : selected<0 ? 'Tap to edit · Hold to swap · Drag handles to resize'
     : 'Tap another photo to swap · Done to finish'
   if (selected>=0) $('#zoom').value = edit(photos[selected]).z
 }
@@ -734,6 +738,7 @@ function draw() {
 const touches = new Map()
 let gesture, pending = 0
 function stopGesture() {
+  cancelGridGestures()
   textDrag=null
   dragging=null
   guides=[]
@@ -782,23 +787,21 @@ function select(i) {
 canvas.onpointerdown = e => {
   if (e.button!==0 || touches.size>=2) return
   const point = position(e)
-  if (decorating) return grabSticker(e,point)
+  if (dividerDrag || swapDrag) return
   if (editingText) return grabText(e,point)
-  const i = gesture ? gesture.i : drawOrder().slice().reverse().find(j=>{
-    const b = box(j)
-    const p=framePoint(point,b,j)
-    return p.x>=b.left && p.x<b.left+b.width && p.y>=b.top && p.y<b.top+b.height
-  })
+  const i = gesture ? gesture.i : hitPhoto(point)
   if (i===undefined) return
   if(arranging) return startMove(e,point,i)
   if (filtering) return select(i)
   canvas.setPointerCapture(e.pointerId)
   touches.set(e.pointerId,point)
   begin(i,touches.size===1)
+  armSwap(e,i)
   if (touches.size===2) select(i)
 }
 canvas.onpointermove = e => {
-  if(arranging||decorating) return moveLayer(e)
+  if(moveSwap(e)) return
+  if(arranging) return moveLayer(e)
   if (editingText) return moveText(e)
   if (!touches.has(e.pointerId)) return
   touches.set(e.pointerId,position(e))
@@ -817,6 +820,7 @@ canvas.onpointermove = e => {
   refresh()
 }
 canvas.onpointerup = e => {
+  if(endSwap(e,false)) return
   finishMove(e)
   if (textDrag?.id===e.pointerId) textDrag=null
   if (!touches.delete(e.pointerId)) return
@@ -826,16 +830,11 @@ canvas.onpointerup = e => {
   if (!tap) return
   if (selected<0) select(i)
   else {
-    const other = selected
-    selected = -1
-    const temp = photos[other]
-    photos[other] = photos[i]
-    photos[i] = temp
-    draw()
-    controls()
+    swapPhotos(selected,i)
   }
 }
 canvas.onpointercancel = canvas.onlostpointercapture = e => {
+  if(endSwap(e,true)) return
   finishMove(e)
   if (textDrag?.id===e.pointerId) textDrag=null
   if (touches.has(e.pointerId)) { stopGesture(); draw() }

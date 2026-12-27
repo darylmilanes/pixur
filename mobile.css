@@ -49,7 +49,6 @@ header #add{color:var(--accent)}
 #pageTools button:not(.picker){max-width:42px}
 #pageTools b{min-width:0}
 #pageTools>#pages{min-width:62px}
-#editor #symbols button{font-size:18px}
 #editor #adjustments,#editor .choiceSource{display:none!important}
 #editor .settings .picker,#actions .picker{display:grid;grid-template-columns:minmax(0,1fr) 16px;grid-template-rows:13px 17px;align-items:center;align-content:center;column-gap:4px;text-align:left;min-width:0;background:#eeecf3;padding:6px 10px;gap:0 4px}
 .picker small{margin:0;font-size:10px;font-weight:500;line-height:1.2}
@@ -91,7 +90,6 @@ header #add{color:var(--accent)}
   #layoutPanel,#backgroundPanel,#textPanel,#filtersPanel{grid-template-columns:minmax(0,1fr)}
   #editor .settings .row{flex-wrap:wrap}
   #pageTools #axisPick{flex-basis:100%}
-  #editor #symbols{grid-template-columns:repeat(4,1fr)}
   #editor .settings{gap:4px}
 }
 #customRatio{display:none!important}
@@ -109,4 +107,33 @@ header #add{color:var(--accent)}
 }
 @supports not (height:100dvh){
   body:has(#editor:not([hidden])){--usable:100vh;height:100vh}
+}
+
+/* Reserve the entire control row even when the selection changes. */
+body #editor #workArea #tools{
+  flex:0 0 56px;height:56px;min-height:56px;padding:7px 0 5px;overflow:visible
+}
+#editor #crop:not([hidden]){height:44px;gap:4px;align-items:center}
+#crop button{height:44px;min-height:44px;padding:0 9px;flex:none}
+#crop #replacePhoto,#crop #deletePhoto{width:44px;padding:0}
+#crop #deletePhoto{color:#bb2847}
+#crop label{min-width:0}
+#crop #zoom{flex:1 1 0;width:0;min-width:0;margin:0 3px}
+#dividers,#swapTarget,#stage #lifted{position:absolute;pointer-events:none}
+#dividers{inset:0}
+#dividers button{
+  position:absolute;transform:translate(-50%,-50%);touch-action:none;
+  pointer-events:auto;display:grid;place-items:center;border:none;
+  width:34px;height:34px;min-height:0;padding:0;background:transparent
+}
+#dividers .columnGrip{cursor:ew-resize}
+#dividers .rowGrip{cursor:ns-resize}
+#dividers button::after{content:'';width:7px;height:23px;border-radius:9px;background:white;box-shadow:0 1px 5px #17112670,inset 0 0 0 1px #25232c30}
+#dividers .rowGrip::after{width:23px;height:7px}
+#dividers button.moving::after{background:#7446ec;outline:2px solid white}
+#swapTarget{outline:4px solid #7143e5;outline-offset:-4px;background:#8055f932}
+#stage #lifted{width:60px;height:60px;transform:rotate(-5deg);border-radius:12px;border:3px solid white;box-shadow:0 4px 15px #17142542}
+@media(max-width:360px){
+  #crop button{font-size:12px;padding:0 6px}
+  #crop label{font-size:11px;gap:1px}
 }

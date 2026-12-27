@@ -3,13 +3,13 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#faf9f7"><title>pixur · Collage maker</title>
 <link rel="icon" href="favicon.ico"><link rel="apple-touch-icon" href="icon-192.png">
-<link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css?v=2.1">
-<script defer src="templates.js?v=2.1"></script><script defer src="filters.js?v=2.1"></script><script defer src="archive.js?v=2.1"></script><script defer src="app.js?v=2.1"></script><script defer src="studio.js?v=2.1"></script><script defer src="projects.js?v=2.1"></script><script defer src="release.js?v=2.1"></script><script defer src="mobile.js?v=2.1"></script><link rel="stylesheet" href="mobile.css?v=2.1"></head>
+<link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css?v=2.2">
+<script defer src="templates.js?v=2.2"></script><script defer src="filters.js?v=2.2"></script><script defer src="archive.js?v=2.2"></script><script defer src="app.js?v=2.2"></script><script defer src="studio.js?v=2.2"></script><script defer src="projects.js?v=2.2"></script><script defer src="release.js?v=2.2"></script><script defer src="mobile.js?v=2.2"></script><link rel="stylesheet" href="mobile.css?v=2.2"><script defer src="grid.js?v=2.2"></script></head>
 <body>
 <div id="splash" aria-hidden="true"><img src="icon-192.png" alt=""><strong>pixur</strong></div>
 <header>
 <button id="menuButton" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h13M3 18h18"/></svg></button>
-<div class="bar"><button id="reset">Projects</button><button id="sync"><b id="count"></b><small id="status" role="status"></small></button><button id="add">Add</button></div><strong><img src="icon-192.png" alt="">pixur</strong><small>v2.1</small>
+<div class="bar"><button id="reset">Projects</button><button id="sync"><b id="count"></b><small id="status" role="status"></small></button><button id="add">Add</button></div><strong><img src="icon-192.png" alt="">pixur</strong><small>v2.2</small>
 <div class="row"><button id="undo" aria-label="Undo" disabled><svg viewBox="0 0 24 24"><path d="M9 4 3 10l6 6M4 10h10a7 7 0 0 1 7 7v2"/></svg></button><button id="redo" aria-label="Redo" disabled><svg viewBox="0 0 24 24"><path d="m15 4 6 6-6 6M20 10H10a7 7 0 0 0-7 7v2"/></svg></button></div>
 </header>
 
@@ -26,12 +26,13 @@
 <small>Saved in this browser. Clearing site data removes projects. Export finished collages to keep a separate copy.</small>
 </section>
 </section>
+<input hidden type="file" accept="image/*" id="replacement">
 <input hidden type="file" multiple accept="image/*" id="files">
 <section hidden id="editor">
 
-<div id="workArea"><div id="stage"><canvas id="art" aria-label="Collage preview"></canvas><canvas id="lettering" aria-hidden="true"></canvas></div>
+<div id="workArea"><div id="stage"><canvas id="art" aria-label="Collage preview"></canvas><canvas id="lettering" aria-hidden="true"></canvas><div id="dividers"></div><div id="swapTarget" hidden></div><canvas id="lifted" hidden width="96" height="96" aria-hidden="true"></canvas></div>
 <div id="panTools" hidden><button id="overview">Fit all</button><input type="range" id="pan" min="0" max="1000" value="0" aria-label="Move across the panorama"></div>
-<div id="tools"><p id="hint">Drag to position · Pinch to zoom · Tap to select</p><div id="crop" hidden><label>Zoom <input id="zoom" type="range" min="1" max="5" step=".01" value="1"></label><button id="center">Reset</button><button id="done">Done</button></div></div>
+<div id="tools"><p id="hint">Drag to position · Pinch to zoom · Tap to select</p><div id="crop" hidden><label>Zoom <input id="zoom" type="range" min="1" max="5" step=".01" value="1"></label><button id="replacePhoto">Replace</button><button id="deletePhoto">Delete</button><button id="center">Reset</button><button id="done">Done</button></div></div>
 </div><div class="panel">
 <div id="actions"><div class="row" id="tabs"></div><button id="preview">Preview</button><button class="primary" id="save">Export</button></div>
 <div class="settings" id="arrangePanel" hidden>
@@ -40,12 +41,6 @@
 <label>Height <input id="frameH" type="range" min="5" max="100" step=".1"></label>
 <label>Rotate <input id="turn" type="range" min="-180" max="180"></label>
 <div class="row"><button id="flipX">Flip ↔</button><button id="flipY">Flip ↕</button><button id="quarter">Rotate 90°</button></div>
-</div>
-<div class="settings" id="stickersPanel" hidden>
-<div id="symbols" class="row"></div>
-<label>Size <input id="symbolSize" type="range" min="3" max="45"></label>
-<div class="row"><button id="lastSymbol">Previous</button><button id="topSymbol">To front</button><button id="removeSymbol">Remove</button></div>
-<div id="symbolColor" class="swatches"></div>
 </div>
 <div class="settings" id="layoutPanel">
 <div class="row" id="layouts"></div>
